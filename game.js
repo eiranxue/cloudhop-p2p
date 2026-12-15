@@ -18,6 +18,13 @@ export function destination(step, die) {
   else if (to <= 44 && to % 4 === 0) to += 4
   return to
 }
+export function flightPath(from,die) {
+  if(from<0)return [0]
+  const path=Array.from({length:die},(_,k)=>FINISH-Math.abs(FINISH-from-k-1))
+  const to=destination(from,die)
+  if(path.at(-1)!==to)path.push(to)
+  return path
+}
 export function choices(g) {
   if (g.phase !== 'play' || !g.die) return []
   return g.planes[g.turn].flatMap((d,j) =>
@@ -52,6 +59,7 @@ export function act(g, who, a, roll=dice) {
   let text = g.players[who].name
   if (a.type === 'roll' && !g.die) {
     g.die = g.last = roll()
+    g.motion={type:'roll'}
     g.streak = g.die === 6 ? g.streak+1 : 0
     text += ' 掷出了 ' + g.die
     if (g.streak === 3 || !choices(g).length) {
@@ -61,6 +69,7 @@ export function act(g, who, a, roll=dice) {
   } else if (a.type === 'move' && choices(g).includes(a.index)) {
     const j = a.index, from = fleet[j], to = destination(from,g.die)
     const hit = victims(g,to)
+    g.motion={type:'move',who,j,from,die:g.die,hit}
     for (const [i,k] of hit) g.planes[i][k] = -1
     fleet[j] = to
     text += ' 的 ' + (j+1) + ' 号机'

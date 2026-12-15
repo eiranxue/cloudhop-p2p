@@ -1,4 +1,4 @@
-import {colors, teams, FINISH, position, choices} from './game.js'
+import {colors, teams, FINISH, position, choices, flightPath} from './game.js?v=2'
 export const jet='<svg aria-hidden="true"><use href="#jet"/></svg>'
 const board=document.querySelector('#board')
 const quarter=[[1,6],[2,6],[3,6],[4,6],[5,6],[6,5],[6,4],[6,3],[6,2],[6,1],[6,0],[7,0],[8,0]]
@@ -8,6 +8,7 @@ function rotate(x,y,n) {
 }
 function route(p){return rotate(...quarter[p%13],Math.floor(p/13))}
 function home(i,j){return rotate(1.6+1.8*(j%2),1.6+1.8*Math.floor(j/2),i)}
+function pointAt(i,j,d){return d<0?home(i,j):d>=51?rotate(d-50,7,i):route(position(i,d))}
 function xy(el,[x,y]){
   el.style.left=(x+.5)*100/15+'%'
   el.style.top=(y+.5)*100/15+'%'
@@ -64,7 +65,7 @@ export function drawBoard(g,me) {
     b.className='counter'+(d<0?' base':'')+(enabled?' pick':'')
     b.disabled=!enabled
     b.innerHTML=jet+(enabled?'<b>'+(j+1)+'</b>':'')
-    const point=d<0?home(i,j):d>=51?rotate(d-50,7,i):route(position(i,d))
+    const point=pointAt(i,j,d)
     const after=d<0?rotate(3,3,i):d>=50?rotate(d-49,7,i):route(position(i,d+1))
     const angle=d<0?135+90*i:Math.atan2(after[1]-point[1],after[0]-point[0])*180/Math.PI+90
     b.firstChild.style.transform='rotate('+angle+'deg)'
@@ -78,4 +79,55 @@ export function drawBoard(g,me) {
     if(n>1){x+=(k%2-.5)*.48;y+=(n===2?0:(Math.floor(k/2)-.5)*.48)}
     xy(b,[x,y])
   })
+}
+
+// Animate the previous layout until touchdown, then let drawBoard arrange any stacks.
+export function fly({who,j,from,die,hit}) {
+  const plane=counters[who*4+j],path=flightPath(from,die)
+  const animations=[]
+  const run=(el,frames,duration,delay=0)=>{
+    const a=el.animate(frames,{duration,delay,fill:'forwards'})
+    animations.push(a)
+    return a
+  }
+  const frame=([x,y],scale=1,lift=0)=>({
+    left:(x+.5)*100/15+'%',top:(y+.5-lift)*100/15+'%',transform:'scale('+scale+')'
+  })
+  function origin(el){return [el.style.left,el.style.top].map(v=>parseFloat(v)*.15-.5)}
+  const frames=[],angles=[]
+  let time=0,prev=origin(plane),last=from
+  plane.style.zIndex='7'
+  for(const d of path){
+    const p=pointAt(who,j,d)
+    const leap=last<0||d-last>1
+    const dt=leap?410:130
+    const angle=Math.atan2(p[1]-prev[1],p[0]-prev[0])*180/Math.PI+90
+    angles.push({transform:'rotate('+angle+'deg)',offset:time,easing:'steps(1,end)'})
+    frames.push({...frame(prev),offset:time},
+      {...frame([(prev[0]+p[0])/2,(prev[1]+p[1])/2],leap?1.32:1.1,leap?1.45:.25),offset:time+dt/2})
+    prev=p;last=d;time+=dt
+  }
+  angles.push({...angles.at(-1),offset:time})
+  frames.push({...frame(prev),offset:time})
+  if(last===FINISH)frames.push({...frame(prev,1.45),offset:time+110},{...frame(prev,0),offset:time+260})
+  for(const list of [frames,angles]){
+    const duration=list.at(-1).offset
+    for(const f of list)f.offset/=duration
+    run(list===frames?plane:plane.firstChild,list,duration)
+  }
+  for(const [i,k] of hit){
+    const b=counters[i*4+k],end=home(i,k)
+    run(b,[frame(origin(b)),frame([(prev[0]+end[0])/2,(prev[1]+end[1])/2],1.3,1.7),frame(end)],380,time)
+    run(b.firstChild,[{rotate:'0deg'},{rotate:'360deg'}],380,time)
+  }
+  const ring=document.createElement('span')
+  ring.className='landing'
+  ring.style.setProperty('--c',colors[who])
+  xy(ring,prev)
+  board.append(ring)
+  run(ring,[{opacity:1,scale:.45},{opacity:0,scale:last===FINISH?3:1.85}],250,time)
+  return {
+    finished:Promise.all(animations.map(a=>a.finished.catch(()=>{}))),
+    cancel(){for(const a of animations)a.cancel();ring.remove();plane.style.zIndex=''}
+  }
 }

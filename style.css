@@ -86,8 +86,24 @@ summary{cursor:pointer}textarea{width:100%;resize:vertical;font-size:13px;paddin
 #roll:disabled{background:#355c86;box-shadow:0 4px #20466e}
 .die{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);background:white;border-radius:9px;box-shadow:0 3px #ced8e7;width:40px;height:40px;padding:5px;margin-bottom:3px;place-items:center}
 .die i{background:#24446a;width:7px;height:7px;border-radius:50%}
-.die.pop{animation:tumble .48s ease-out}
-@keyframes tumble{from{transform:rotate(-180deg) scale(.6)}}
+.counter{transition:none}
+.landing{position:absolute;z-index:6;pointer-events:none;width:7%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;border:.55cqw solid var(--c);box-shadow:0 0 0 .35cqw white}
+#modes{display:flex;gap:6px;margin:0 0 16px}
+#modes button{flex:1;border:2px solid transparent;padding:9px 0;border-radius:14px;background:#edf4fa;display:grid;justify-items:center;gap:4px;font-size:14px}
+#modes svg,#modes i{height:25px;width:25px;color:var(--coral);font-style:normal;font-size:23px;line-height:25px}
+#modes [data-mode=mahjong] i{font-size:17px;color:#078567;border:2px solid;border-radius:6px;line-height:21px}
+#modes [data-mode=poker] i{color:#2255a1}
+#modes [aria-pressed=true]{background:#e0f1ff;border-color:#3384ed;color:#185cb6}
+#connection{display:flex;gap:8px;align-items:center;font-weight:700;font-size:13px;margin:-3px 0 12px;padding:0}
+#connection:after{content:'?';display:grid;place-items:center;font-size:11px;border:1px solid currentColor;border-radius:50%;width:14px;height:14px}
+#connection:before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 0 4px color-mix(in srgb,currentColor 12%,transparent);margin-left:4px}
+[data-state=good],.seat [data-state=good]{color:#007a61}
+[data-state=wait],.seat [data-state=wait]{color:#985600}
+[data-state=bad],.seat [data-state=bad]{color:#be3931}
+.seat>div{flex:1;min-width:0}
+.seat strong,.metrics{display:block}
+.seat .metrics{font-variant-numeric:tabular-nums;white-space:normal;overflow-wrap:anywhere}
+.chair{display:grid;place-items:center;width:29px;height:29px;background:var(--c);color:white;font-weight:bold;border-radius:10px}
 #tip{text-align:center;margin:12px 0 5px}
 #moves{display:flex;gap:6px;margin:0 0 14px}
 #moves button{background:#e2efff;color:#105aba;font-size:14px;flex:1;padding:11px 0;border-radius:12px}
@@ -111,8 +127,11 @@ dialog::backdrop{background:#12345366;backdrop-filter:blur(4px)}
  .inplay #desk{position:relative;padding:12px 4%}.inplay .head{margin-bottom:9px}.inplay .head b{font-size:16px}
  .inplay #crew{display:grid;grid-template-columns:1fr 1fr;gap:4px}
  .inplay .seat{gap:4px;padding:3px 5px;min-height:34px;min-width:0;margin:0}
- .inplay .seat svg{width:21px;height:21px;padding:2px}.inplay .seat strong{font-size:13px}
+ .inplay .seat svg,.inplay .chair{width:21px;height:21px;padding:2px;font-size:12px;border-radius:7px}.inplay .seat strong{font-size:13px}
+ .inplay .seat small{font-size:11px}.inplay .metrics{letter-spacing:-.4px}
+ .inplay #connection{margin:0 0 8px;font-size:12px}
  #roll{margin-top:9px;padding:7px}#moves{margin-bottom:6px}#log li:not(:first-child){display:none}
  footer{font-size:11px;padding:20px 8px}
 }
+@media(max-width:380px){.inplay .seat svg,.inplay .chair{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.counter.pick{outline:.65cqw solid #142342}}

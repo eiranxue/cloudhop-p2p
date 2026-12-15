@@ -1,0 +1,76 @@
+#table.cardtable{padding:1.1%;background:#fffdf5;max-width:705px;aspect-ratio:auto;border-radius:28px}
+.joker{white-space:nowrap;font-size:.72em}
+.inplay #felt{aspect-ratio:auto}
+#felt{--base:#135543;--mid:#239273;--light:#ebffea;container-type:inline-size;position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;aspect-ratio:1.08;background:radial-gradient(ellipse at 50% 35%,var(--mid),var(--base) 90%);color:white;border-radius:22px;box-shadow:inset 0 5px 14px #09294355}
+#felt.poker{--base:#122957;--mid:#3068a2;--light:#dfeeff}
+#felt:before{content:"";position:absolute;inset:2%;border:1px solid #ffffff39;border-radius:19px;pointer-events:none;z-index:-1}
+.preview-art{text-align:center;margin:auto;animation:arrive .32s ease-out}
+.preview-art small{font-size:2.1cqw;letter-spacing:.25cqw;color:#ffdf99;font-weight:bold}
+.preview-art h2{font-size:9cqw;letter-spacing:.6cqw;line-height:1.3;margin:1.7cqw auto 1cqw;text-shadow:0 .65cqw 0 #102f4b59}
+.preview-art p{font-size:3cqw;color:var(--light);margin:0}
+.fan{height:33cqw;display:flex;justify-content:center;padding-top:7cqw}
+.fan>div{position:absolute;transform-origin:50% 66cqw;transform:rotate(calc(var(--i)*10deg))}
+.face{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(150deg,#fff,#fff8ea);border-radius:.9cqw;color:#10294e;box-shadow:inset 0 0 0 .15cqw #15365430,0 .5cqw 0 #b5ccdb,0 1cqw 1.4cqw #08203866;font-size:4.2cqw;font-weight:900;line-height:1.03;width:1.9em;height:2.5em;vertical-align:middle;flex-shrink:0}
+.face em{font-style:normal;font-size:.94em}
+.mahjong .face{font-family:KaiTi,STKaiti,serif;color:#c83126;box-shadow:inset 0 0 0 .15cqw #13274c33,0 .35cqw 0 #e2d8c8,0 .88cqw 0 #20b892,0 1.2cqw 1cqw #05232966}
+.mahjong .suit1{color:#215798}.mahjong .suit2{color:#097052}
+.face.red{color:#d6363f}
+.fan .face{font-size:8.5cqw;border-radius:1.65cqw}
+.mahjong .fan .face{font-size:6.6cqw}
+.desk-title,.opponents,.myrole,.controls,.handrow,.played,.kitty,.melds{display:flex;align-items:center;justify-content:center}
+.desk-title{justify-content:space-between;margin:3.3cqw 5cqw 1.8cqw;font-size:clamp(12px,2.55cqw,18px);gap:2cqw}
+.desk-title span{white-space:nowrap;color:var(--light)}
+.desk-title strong{color:#ffe192;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.opponents{margin:0 4cqw;gap:2cqw;align-items:stretch}
+.opponent{min-width:0;flex:1;text-align:center;border:1px solid #ffffff38;border-radius:2cqw;background:#06253b40;padding:1.4cqw 1cqw}
+.opponent.current{border-color:#ffde80;background:#ffdd7426}
+.opponent strong{font-size:clamp(12px,2.6cqw,17px);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.opponent small{font-size:clamp(11px,2.1cqw,15px);opacity:.88}
+.backs,.kitty{margin:1cqw 0;line-height:1}
+.backs i,.kitty i{display:inline-block;height:4cqw;width:3cqw;border:.25cqw solid white;border-radius:.55cqw;background:repeating-linear-gradient(45deg,#2369bf 0 .45cqw,#4599ee .45cqw .9cqw)}
+.backs i+i{margin-left:-.8cqw}
+.center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:clamp(12px,2.55cqw,17px);min-height:22cqw;padding:2cqw 4cqw;gap:1.2cqw}
+.watermark{font-size:4cqw;color:#ffffff91;font-weight:900;letter-spacing:.5cqw;margin:2.5cqw}
+.kitty{gap:.6cqw}
+.kitty .face{font-size:2.5cqw}
+.played{animation:arrive .3s ease-out;width:100%;flex-wrap:wrap;gap:1cqw .35cqw}
+.played .face{font-size:clamp(3.1cqw,calc(45cqw / var(--n)),4.2cqw)}
+.combo,.claim{font-weight:700;color:#ffe599}
+.river{width:100%;font-size:2.3cqw}
+.river>div{display:flex;gap:1.3cqw;align-items:center;min-height:4cqw;margin:.65cqw 0}
+.river b{color:#f8e9b0;font-size:2.7cqw}
+.river>div>span{display:flex;gap:.35cqw;flex-wrap:wrap}
+.river .face,.melds .face{font-size:2.1cqw;width:1.58em;height:2.24em;border-radius:.45cqw;box-shadow:0 .2cqw #ccc}
+.river .face:last-child{animation:arrive .3s ease-out}
+.melds{gap:.7cqw;flex-wrap:wrap}
+.melds>span{display:flex;gap:.14cqw}
+.opponent .melds:not(:empty){margin-top:.8cqw}
+.myrole{font-size:clamp(12px,2.4cqw,16px);gap:2cqw;color:var(--light);min-height:4.7cqw}
+.personal{background:#071e3638;border-top:1px solid #ffffff2b;padding:1.4cqw 3cqw 3.6cqw}
+.hand{min-height:24cqw;display:grid;gap:1.7cqw;align-content:center;margin:1.6cqw 0 2.5cqw}
+.handrow{gap:.85cqw}
+.hand button{position:relative;padding:0;font-size:inherit;transition:translate .15s}
+.hand .face{font-size:4.4cqw}
+.hand .drawn .face{outline:.4cqw solid #ffcf6a}
+.hand button[aria-pressed=true]{translate:0 -1.3cqw;z-index:1}
+.hand button[aria-pressed=true] .face{background:#ffe7a2;outline:.45cqw solid #ffbc36}
+.poker .face{font-family:Georgia,"Microsoft YaHei",serif}
+.poker .hand .face{height:2.3em}
+.controls{gap:1.5cqw;min-height:7.6cqw;flex-wrap:wrap;font-size:clamp(13px,2.7cqw,18px);font-weight:bold}
+.controls button{background:#ecf6ff;color:#143f69;border-radius:1.9cqw;padding:1.45cqw 3cqw;box-shadow:0 .5cqw #9cbbd3;min-height:35px}
+.controls button.go{background:#ffcf64;color:#623409;box-shadow:0 .5cqw #d48825}
+.controls button:disabled{opacity:.55}
+@keyframes arrive{from{opacity:0;transform:translateY(1.8cqw) scale(.94)}}
+@media(max-width:860px){
+ body.inplay #table.cardtable{max-width:100%;width:100%}
+ #felt{aspect-ratio:auto;min-height:92vw}
+ .inplay #felt{min-height:0}
+ .inplay .center{min-height:29cqw}
+ .hand .face{font-size:4.55cqw}
+ .mahjong .hand .face{font-size:5.4cqw}
+ .river .face,.melds .face{font-size:2.65cqw}
+ .controls button{padding:1.8cqw 2.65cqw}
+ .controls{min-height:39px}
+ .personal{padding-bottom:4.25cqw}
+}
+@media(prefers-reduced-motion:reduce){#felt *{animation:none!important;transition:none!important}}

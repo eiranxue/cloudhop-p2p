@@ -9,6 +9,56 @@ const utf = new TextEncoder()
 const sleep = ms => new Promise(r=>setTimeout(r,ms))
 const hash = s => crypto.subtle.digest('SHA-256',utf.encode(s))
 const base64 = arr => btoa(String.fromCharCode(...arr))
+// Read only the selected route. Never put candidate addresses in the UI or game state.
+function family(candidate) {
+  const address=candidate?.address||candidate?.ip||candidate?.candidate?.split(/\s+/)[4]||''
+  if(!address || address==='0.0.0.0' || address==='::')return ''
+  if(/^(::ffff:)?(\d{1,3}\.){3}\d{1,3}$/i.test(address))return 'IPv4'
+  return address.includes(':')?'IPv6':''
+}
+export function routeStats(stats,selected) {
+  const rows=[...stats.values()]
+  const transport=rows.find(r=>r.type==='transport'&&r.selectedCandidatePairId)
+  const pair=stats.get(transport?.selectedCandidatePairId) ||
+    rows.find(r=>r.type==='candidate-pair' && r.state==='succeeded' && (r.selected || r.nominated))
+  const local=family(selected?.local)||family(stats.get(pair?.localCandidateId))
+  const remote=family(selected?.remote)||family(stats.get(pair?.remoteCandidateId))
+  return {
+    family:local&&remote&&local!==remote?local+'/'+remote:local||remote||(pair||selected?'IP 隐藏':'IP 未知'),
+    rtt:Number.isFinite(pair?.currentRoundTripTime)?pair.currentRoundTripTime*1000:null
+  }
+}
+
+function monitor(link,update) {
+  const {pc}=link
+  let serial=0,sent=0,sample=null,received=0,route={}
+  const refresh=()=>{
+    const stale=received>0&&serial-received>=2
+    link.status={family:route.family,ms:sample??route.rtt,unstable:stale||pc.connectionState==='disconnected'}
+    update()
+  }
+  link.refresh=refresh
+  link.pong=n=>{
+    if(n!==serial)return
+    received=n
+    sample=performance.now()-sent
+    refresh()
+  }
+  async function measure(){
+    const n=++serial
+    sent=performance.now()
+    link.send({type:'ping',n})
+    try{
+      const stats=await pc.getStats()
+      if(link.closed||serial!==n)return
+      const ice=pc.sctp?.transport?.iceTransport
+      route=routeStats(stats,ice?.getSelectedCandidatePair?.())
+    }catch{route={family:'IP 未知'}}
+    if(!link.closed)refresh()
+  }
+  link.poll=setInterval(measure,3000)
+  measure()
+}
 async function compress(bytes, decode=false) {
   const pipe = decode?new DecompressionStream('gzip'):new CompressionStream('gzip')
   const stream = new Blob([bytes]).stream().pipeThrough(pipe)
@@ -96,12 +146,14 @@ export class Room {
       this.pending.delete(id)
       clearTimeout(link.limit)
       clearTimeout(link.grace)
+      clearInterval(link.poll)
       pc.close()
       if(active) this.ui.lost(link)
     }}
     this.pending.set(id,link)
     link.limit=setTimeout(()=>link.close(),300000)
     pc.onconnectionstatechange=()=>{
+      if(!link.closed)link.refresh?.()
       if(pc.connectionState==='failed') link.close()
       if(pc.connectionState==='disconnected') {
         clearTimeout(link.grace)
@@ -123,11 +175,14 @@ export class Room {
         this.links.add(link)
         if(!this.host) this.stop()
         this.ui.open(link)
+        if(!link.closed)monitor(link,()=>this.ui.metrics?.())
       }
       dc.onmessage=e=>{
         if(!this.links.has(link) || typeof e.data!=='string' || e.data.length>16000) return
         let obj
         try {obj=JSON.parse(e.data)} catch {return}
+        if(obj?.type==='ping' && Number.isSafeInteger(obj.n))return link.send({type:'pong',n:obj.n})
+        if(obj?.type==='pong')return link.pong?.(obj.n)
         if(obj && typeof obj==='object') this.ui.message(link,obj)
       }
       dc.onclose=()=>link.close()

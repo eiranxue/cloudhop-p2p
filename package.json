@@ -2,5 +2,5 @@
   "name": "cloudhop-p2p",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test tests/game.test.mjs" }
+  "scripts": { "test": "node --test" }
 }
