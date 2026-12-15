@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#bceaff">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="云上飞行棋，和朋友开一局。2–4 人浏览器直连，也能和电脑玩。">
+<title>云上飞行棋 · Cloud Hop</title>
+<link rel="icon" href="wing.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg style="position:absolute" width="0" height="0" aria-hidden="true">
+<symbol id="jet" viewBox="0 0 48 48">
+ <path d="M21 5Q24 0 27 5L29 17L44 26V31L29 28L27 37L33 41V45L24 43L15 45V41L21 37L19 28L4 31V26L19 17Z" stroke="currentColor" stroke-width="4" stroke-linejoin="round" fill="currentColor"/>
+ <path d="M21 5Q24 0 27 5L29 17L44 26V31L29 28L27 37L33 41V45L24 43L15 45V41L21 37L19 28L4 31V26L19 17Z" fill="white"/>
+ <path d="M24 4Q28 4 29 17L44 26V31L29 28L27 37L33 41V45L24 43Z" fill="#d9edff"/>
+ <path d="M21 12Q24 9 27 12V16Q24 14 21 16Z" fill="#224975"/>
+</symbol>
+</svg>
+<div class="sky" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<header><div class="brand"><img src="wing.svg" alt="">云上飞行棋 <small>CLOUD HOP</small></div>
+<nav><button id="sound" aria-label="声音" title="声音"></button><button id="guide">玩法说明</button></nav></header>
+<main>
+<section id="table" aria-label="棋盘"><div id="board"></div></section>
+<aside>
+<section id="home">
+<div class="banner"><img src="flight.svg" alt=""><div class="overline">BOARDING PASS</div><h1>准备起飞<span>！</span></h1><p>2–4 人 · 好友直连</p></div>
+<div class="ticket"><label for="nickname">飞行员昵称</label>
+<div class="field"><span class="avatar">✦</span><input id="nickname" autocomplete="nickname" maxlength="12" placeholder="给自己起个名字"></div>
+<button class="primary" id="host">＋ 创建房间</button>
+<div class="split"><span>或加入好友</span></div>
+<div class="join"><input id="room" spellcheck="false" autocomplete="off" placeholder="房间码或邀请链接" aria-label="房间码或邀请链接"><button id="join">加入</button></div>
+<button id="solo" class="link">和电脑练习一局 →</button>
+</div>
+</section>
+<section id="desk" hidden>
+<div class="row head"><b id="role"></b><button class="plain" id="leave">退出</button></div>
+<div id="lobby">
+<div id="invitation"><div class="eyebrow">房间码</div><div class="row"><strong id="code"></strong><button id="copyCode" class="plain">复制</button></div>
+<button id="invite" class="secondary">复制邀请链接</button></div>
+<div class="status" id="network" role="status"></div>
+<details id="manual"><summary>手动交换连接码</summary>
+<p id="explain"></p><button id="newOffer" class="plain">重新生成请求</button>
+<textarea id="outCode" readonly placeholder="本机连接码生成后会出现在这里"></textarea>
+<button class="secondary" id="copySignal">复制本机连接码</button>
+<textarea id="inCode" placeholder="粘贴对方的连接码"></textarea>
+<button id="accept" class="secondary">确认连接码</button>
+</details>
+</div>
+<div id="crew"></div>
+<div id="wait"></div>
+<div id="playing" hidden>
+<div class="rollwrap"><button id="roll"><span class="die"></span><span id="action"></span></button></div>
+<p id="tip"></p><div id="moves"></div>
+<div class="eyebrow">飞行记录</div><ol id="log"></ol>
+</div>
+<div id="session"></div>
+</section>
+</aside>
+</main>
+<footer>Cloud Hop　·　仅与信任的朋友分享邀请，直连可能向彼此显示网络地址。</footer>
+<dialog id="dialog"></dialog><div id="toast" role="status"></div>
+<script type="module" src="app.js"></script>
+</body></html>
