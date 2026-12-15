@@ -38,6 +38,9 @@ for(const b of $('modes').children)b.onclick=()=>choose(b.dataset.mode)
 const names=['橘子汽水','小小机长','椰子冰','晴天号','奶油云朵','柠檬茶','小豆包','蓝莓派']
 $('nickname').value=names[Math.floor(Math.random()*names.length)]
 try{$('nickname').value=localStorage.pilotName||$('nickname').value}catch{}
+const homeURL=location.href.split(/[?#]/)[0]
+const inviteURL=location.protocol==='file:'||['localhost','127.0.0.1','[::1]'].includes(location.hostname)
+  ?'https://eiranxue.github.io/cloudhop-p2p/':homeURL
 const incoming=parseCode(location.hash)
 if(incoming){
   $('modes').hidden=true
@@ -109,10 +112,32 @@ $('leave').onclick=()=>modal('退出房间？','<p>'+(owner&&!solo?'房主退出
   const room=net
   net=null
   room?.close()
-  location.replace(location.pathname)
+  location.replace(homeURL)
 },'退出房间')
 $('copyCode').onclick=()=>copy(format(code))
-$('invite').onclick=()=>copy(location.origin+location.pathname+'#'+code)
+$('invite').onclick=()=>copy(inviteURL+'#'+code)
+$('share').onclick=$('roomShare').onclick=()=>{
+  const room=!!code&&!solo
+  const url=room?inviteURL+'#'+code:inviteURL
+  const title=room?'分享房间链接':'分享在线大厅'
+  const note=!room?'好友打开链接后可以选择游戏。':g?'已开局，仅供原玩家重连。请让房主先开放重连。':
+    '好友打开链接即可进房。请只发给信任的朋友。'
+  const d=$('dialog')
+  d.innerHTML='<h2>'+title+'</h2><p>'+note+'</p><textarea class="share-url" aria-label="分享链接" rows="3" readonly></textarea>'
+  const field=d.querySelector('textarea')
+  field.value=url
+  field.onclick=()=>field.select()
+  makeButton('复制链接',async()=>{
+    try{await navigator.clipboard.writeText(url);d.close();toast('链接已复制')}
+    catch{field.focus();field.select();d.querySelector('p').textContent='请长按复制，或按 Ctrl + C。'}
+  },d)
+  if(navigator.share)makeButton('系统分享',async()=>{
+    try{await navigator.share({title:'云上棋社',url});d.close()}
+    catch(e){if(e.name!=='AbortError')d.querySelector('p').textContent='系统分享不可用，请复制链接。'}
+  },d,'secondary')
+  makeButton('关闭',()=>d.close(),d,'link')
+  d.showModal()
+}
 $('copySignal').onclick=()=>copy($('outCode').value)
 $('manual').ontoggle=()=>{
   if($('manual').open&&!owner&&net?.accepting&&!$('outCode').value&&!net.pending.size)
@@ -259,6 +284,7 @@ function enter(isHost,practice=false){
   players=owner?[{name:identity()}]:[]
   seats=owner?[null]:[]
   $('home').hidden=true
+  $('share').hidden=true
   $('desk').hidden=false
   $('invitation').hidden=!owner
   $('code').textContent=format(code)
@@ -269,7 +295,7 @@ function enter(isHost,practice=false){
   tone(620)
 }
 $('host').onclick=()=>enter(true)
-$('solo').onclick=()=>incoming?location.replace(location.pathname):enter(true,true)
+$('solo').onclick=()=>incoming?location.replace(homeURL):enter(true,true)
 $('join').onclick=()=>enter(false)
 $('room').onkeydown=e=>{if(e.key==='Enter')enter(false)}
 function play(index){

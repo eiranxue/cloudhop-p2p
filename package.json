@@ -2,5 +2,11 @@
   "name": "cloudhop-p2p",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test" }
+  "scripts": {
+    "build:local": "esbuild app.js --bundle --format=iife --target=es2022 --charset=utf8 --minify --outfile=local.js",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
 }

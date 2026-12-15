@@ -8,7 +8,7 @@
 <meta name="description" content="云上棋社，和朋友直连玩飞行棋、麻将、斗地主，也能和电脑练习。">
 <title>云上棋社 · Cloud Hop</title>
 <link rel="icon" href="wing.svg">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 <link rel="stylesheet" href="table.css">
 </head>
 <body>
@@ -22,7 +22,7 @@
 </svg>
 <div class="sky" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <header><div class="brand"><img src="wing.svg" alt="">云上棋社 <small>CLOUD HOP</small></div>
-<nav><button id="sound" aria-label="声音" title="声音"></button><button id="guide">玩法说明</button></nav></header>
+<nav><button id="sound" aria-label="声音" title="声音"></button><button id="guide">玩法说明</button><button id="share" class="share">分享链接</button></nav></header>
 <main>
 <section id="table" aria-label="游戏桌"><div id="board"></div><div id="felt" hidden></div></section>
 <aside>
@@ -43,7 +43,7 @@
 </div>
 </section>
 <section id="desk" hidden>
-<div class="row head"><b id="role"></b><button class="plain" id="leave">退出</button></div>
+<div class="row head"><b id="role"></b><button class="plain share" id="roomShare">分享链接</button><button class="plain" id="leave">退出</button></div>
 <button id="connection" aria-label="查看连接说明" hidden></button>
 <div id="lobby">
 <div id="invitation"><div class="eyebrow">房间码</div><div class="row"><strong id="code"></strong><button id="copyCode" class="plain">复制</button></div>
@@ -70,5 +70,20 @@
 </main>
 <footer>Cloud Hop　·　仅与信任的朋友分享邀请，直连可能向彼此显示网络地址。</footer>
 <dialog id="dialog"></dialog><div id="toast" role="status"></div>
-<script type="module" src="app.js?v=2"></script>
+<script>
+// Local file origins cannot import ES modules in Edge or Chrome.
+const entry=document.createElement('script')
+if(location.protocol==='file:'){
+  entry.src='local.js'
+}else{
+  entry.type='module'
+  entry.src='app.js?v=3'
+}
+entry.onerror=()=>{
+  const message=document.getElementById('toast')
+  message.innerHTML='游戏加载失败，请确认文件完整，或<a href="https://eiranxue.github.io/cloudhop-p2p/" style="color:white">打开在线大厅</a>'
+  message.style.display='block'
+}
+document.body.append(entry)
+</script>
 </body></html>

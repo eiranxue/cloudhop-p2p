@@ -71,6 +71,9 @@ footer{text-align:center;padding:23px 0;color:#53708e;font-size:12px}
 .row{justify-content:space-between;gap:8px}
 .plain{background:#eff4fa;font-size:13px;padding:7px 12px;box-shadow:none}
 .head{margin-bottom:17px}.head b{font-size:18px}
+.head button{white-space:nowrap}
+.share{background:#176ad6;color:white;margin-left:auto}
+.share-url{font-size:14px;line-height:1.5;overflow-wrap:anywhere}
 #invitation{padding:14px;border-radius:16px;background:#ecf7ff}
 #code{font:800 clamp(14px,1.4vw,18px) monospace;overflow-wrap:anywhere;letter-spacing:.5px}
 .secondary{display:block;width:100%;margin:9px 0 3px;background:#287dea;color:white;box-shadow:0 3px #185ebe}
@@ -134,4 +137,12 @@ dialog::backdrop{background:#12345366;backdrop-filter:blur(4px)}
  footer{font-size:11px;padding:20px 8px}
 }
 @media(max-width:380px){.inplay .seat svg,.inplay .chair{display:none}}
+@media(max-width:420px){
+ nav{gap:5px}nav button{padding-inline:8px}
+ .head{gap:5px}.head b,.inplay .head b{font-size:15px}.head .plain{padding-inline:8px}
+}
+@media(max-width:365px){
+ .brand{font-size:16px;gap:3px;letter-spacing:0}.brand img{width:25px}
+ nav button{font-size:12px;padding-inline:6px}#sound{width:30px}
+}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.counter.pick{outline:.65cqw solid #142342}}
