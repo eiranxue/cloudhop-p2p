@@ -2,9 +2,15 @@
 export const FINISH = 56
 export const teams = ['珊瑚红', '晴空蓝', '薄荷绿', '向日黄']
 export const colors = ['#ef554b','#318af1','#10ae88','#f6ad23']
-export function create(players) {
+export function create(players,first=0) {
   return { players, phase:'play', planes:players.map(() => [-1,-1,-1,-1]),
-    turn:0, die:0, last:0, streak:0, rev:0, log:['全部就位，红队先掷骰子。'] }
+    turn:first, die:0, last:0, streak:0, rev:0, log:['全部就位，'+teams[first]+'队先掷骰子。'] }
+}
+// 胜者从每位对手处各得 1 分。
+export function score(g) {
+  if (g.phase !== 'won') return null
+  const n = g.players.length
+  return g.players.map((_,i) => i === g.turn ? n-1 : -1)
 }
 
 export function position(i, d) {

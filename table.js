@@ -1,9 +1,8 @@
-import {ranks,rank,hint,pattern,beats} from './poker.js'
-import {tile} from './mahjong.js'
+import {ranks,rank,hint,pattern,beats} from './poker.js?v=4'
+import {tile,wind} from './mahjong.js?v=4'
 
 const felt=document.getElementById('felt')
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-const winds='东南西北'
 function face(n,mj){
   if(mj){
     const label=tile(n)
@@ -15,7 +14,7 @@ function face(n,mj){
   return '<span class="face '+(red?'red':'')+'">'+label+'<em>'+(n>=52?'★':symbol)+'</em></span>'
 }
 const strip=(cards,mj)=>cards.map(c=>face(c,mj)).join('')
-const labels=(g,i,mj)=>mj?winds[i]+'家':g.landlord===-1?'待叫分':g.landlord===i?'地主':'农民'
+const labels=(g,i,mj)=>mj?wind(g,i)+'家'+(i===g.dealer?' · 庄':''):g.landlord===-1?'待叫分':g.landlord===i?'地主':'农民'
 function melds(g,i){
   return '<div class="melds">'+g.melds[i].map(m=>'<span>'+strip(m.tiles,true)+'</span>').join('')+'</div>'
 }
@@ -46,16 +45,18 @@ export function drawTable(mode,g,players,me,paused,send) {
       labels(g,i,mj)+' · '+g.counts[i]+' 张</small>'+(mj?melds(g,i):'<div class="backs">'+
       '<i></i>'.repeat(Math.min(6,g.counts[i]))+'</div>')+'</div>'
   }).join('')
-  const title=paused?'对局暂停':g.phase==='draw'?'流局':end?(mj?who(g.turn):g.winner)+'获胜！':
+  const title=paused?'对局暂停':g.phase==='draw'?'流局':end?(mj?who(g.winner)+(g.from<0?' 自摸':' 胡牌'):g.winner+(g.spring?(g.winner==='地主'?' 春天':' 反春'):''))+'获胜！':
     who(g.turn)+(g.phase==='bid'?'叫分':g.claim?'选择操作':'出牌')
   let center
   if(mj){
-    center='<div class="river">'+g.discards.map((a,i)=>'<div><b>'+winds[i]+'</b><span>'+
+    center='<div class="river">'+g.discards.map((a,i)=>'<div><b>'+wind(g,i)+'</b><span>'+
       strip(a,true)+'</span></div>').join('')+'</div>'
     if(g.claim)center+='<div class="claim">'+who(g.claim.from)+' 打出 '+tile(g.claim.t)+'</div>'
   }else{
+    const multiple=g.bombs?' ×'+2**g.bombs:''
     center='<div class="kitty">底牌 '+(g.kitty.length?strip(g.kitty,false):'<i></i>'.repeat(3))+
-      '　'+(g.bid?g.bid+' 分':'未叫分')+'</div>'
+      '<span class="stake">'+(g.bid?g.bid+' 分'+multiple:'未叫分')+'</span></div>'
+    if(end)center+='<div class="combo">本局 '+g.points+' 分 · 地主'+(g.winner==='地主'?'赢':'输')+' '+2*g.points+'</div>'
     if(g.table)center+='<div class="combo">'+who(g.table.who)+' · '+g.table.hand.kind+
       (g.passes?'　下家不出':'')+'</div>'+cardsRow(g.table.cards,false)
     else center+='<div class="watermark">'+(g.phase==='bid'?'叫分定地主':'自由出牌')+'</div>'

@@ -1,11 +1,11 @@
-import {choices,colors,teams,FINISH} from './game.js?v=2'
-import * as flight from './game.js?v=2'
-import * as mahjong from './mahjong.js'
-import * as poker from './poker.js'
-import {view} from './cards.js'
-import {preview,drawTable} from './table.js'
-import {initBoard,drawBoard,jet,fly} from './board.js?v=2'
-import {Room,newCode,parseCode} from './network.js?v=2'
+import {choices,colors,teams,FINISH} from './game.js?v=4'
+import * as flight from './game.js?v=4'
+import * as mahjong from './mahjong.js?v=4'
+import * as poker from './poker.js?v=4'
+import {view} from './cards.js?v=4'
+import {preview,drawTable} from './table.js?v=4'
+import {initBoard,drawBoard,jet,fly} from './board.js?v=4'
+import {Room,newCode,parseCode} from './network.js?v=4'
 const $=id=>document.getElementById(id)
 const escape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const nameOf=s=>String(s||'').replace(/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,12)||'小飞侠'
@@ -18,8 +18,10 @@ const makeButton=(text,fn,parent,kind='primary')=>{
   parent.append(b)
   return b
 }
-let net,owner=false,solo=false,me=-1,hostLink=null,g=null,players=[],seats=[],ticket,code
-let toastTimer,cpuTimer,offline=false,muted=false,audio
+let net,owner=false,solo=false,me=-1,hostLink=null,g=null,players=[],seats=[],ticket,code,round=0
+let toastTimer,cpuTimer,offline=false,muted=false,audio,wake,waking=false
+const SAVE='cloudhop-host'
+const ended=()=>!!g&&['won','draw'].includes(g.phase)
 const modes={
   flight:{rules:flight,name:'飞行棋',min:2,max:4,title:'准备起飞！'},
   mahjong:{rules:mahjong,name:'麻将',min:4,max:4,title:'四人麻将'},
@@ -73,17 +75,19 @@ async function copy(text){
 $('guide').onclick=()=>mode==='mahjong'?modal('四人麻将',
   '<p>万、筒、条和字牌共 136 张，东家先打。点选手牌再点「打出」，摸到的牌在最右侧。</p>'+
   '<p>胡优先，其次杠或碰，只有下家能吃。同级按离出牌者的顺序，过牌只放弃当前选项。支持暗杠和补杠，杠后补摸。</p>'+
-  '<p>四组顺子或刻子（杠算一组）加一对将，或门清七对可胡。字牌不组顺子。先胡即赢，不计番，不抢杠，牌摸完无人胡则流局。</p>'):
+  '<p>四组顺子或刻子（杠算一组）加一对将，或门清七对可胡。字牌不组顺子。先胡即赢，不计番，不抢杠，牌摸完无人胡则流局。</p>'+
+  '<p><b>轮庄与记分</b>　每局庄家轮换。自摸三家各付 1 分，点炮由放炮者付 3 分，积分在房间内累计。</p>'):
   mode==='poker'?modal('三人斗地主',
   '<p>每人 17 张，按顺序叫 1–3 分或不叫，最高分当地主并收 3 张底牌。叫 3 分直接当地主，无人叫则重发。</p>'+
   '<p>点选多张牌后出牌，或用「提示」。相同牌型和长度比大小，3 最小，大王最大。两人不出后重新领出。</p>'+
-  '<p>支持单、对、三张、三带一或一对、顺子、连对、飞机及带单或对子、四带二或两对、炸弹和王炸。2 和王不连。地主或任一农民先出完，该方获胜。</p>'):
+  '<p>支持单、对、三张、三带一或一对、顺子、连对、飞机及带单或对子、四带二或两对、炸弹和王炸。2 和王不连。地主或任一农民先出完，该方获胜。</p>'+
+  '<p><b>记分</b>　本局分 = 叫分 × 2<sup>炸弹数</sup>，春天或反春再翻倍。地主与两位农民各自结算。每局由下一位先叫分。</p>'):
   modal('飞行手册',
   '<p><b>邀请好友</b>　房主发链接，好友进房。满 2 人可开局，最多 4 人，也可添加电脑。请保持房主页面打开。</p>'+
   '<p><b>起飞与连掷</b>　掷出 5 或 6 可从机场起飞，也能选在途飞机。6 可再掷，连续第三次 6 直接换人。</p>'+
   '<p><b>航线</b>　沿箭头顺时针前进。落在同色外圈格加飞 4 格，落在同色 ✦ 加飞 12 格，不连续跳。起飞和最后一段不跳。</p>'+
-  '<p><b>抵达</b>　最终落点上的对手全部回机场。同队可以叠停。绕行后进入同色跑道，点数超过终点会折返。先到齐 4 架获胜。</p>'+
-  '<p><b>直连</b>　进房时用公共信令与 STUN，开局后信令关闭。若断线，房主点开放重连，客人用原浏览器与邀请重连。没有中继，部分网络无法连接。</p>')
+  '<p><b>抵达</b>　最终落点上的对手全部回机场。同队可以叠停。绕行后进入同色跑道，点数超过终点会折返。先到齐 4 架获胜，从每位对手处得 1 分。每局轮流先手。</p>'+
+  '<p><b>直连</b>　进房时用公共信令与 STUN，开局后信令关闭。若断线，房主点开放重连，客人用原浏览器与邀请重连。房主误刷新可在首页点“继续上次的房间”。</p>')
 function speaker(){
   $('sound').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" width="21" height="21"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path d="'+(muted?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8m3-11q7 7 0 14')+'"/></svg>'
   $('sound').setAttribute('aria-pressed',String(!muted))
@@ -112,6 +116,7 @@ $('leave').onclick=()=>modal('退出房间？','<p>'+(owner&&!solo?'房主退出
   const room=net
   net=null
   room?.close()
+  try{sessionStorage.removeItem(SAVE)}catch{}
   location.replace(homeURL)
 },'退出房间')
 $('copyCode').onclick=()=>copy(format(code))
@@ -179,7 +184,7 @@ function connect(){
       if(net!==room)return
       if(!owner){
         hostLink=link
-        link.send({type:'join',ticket,name:identity(),version:2})
+        link.send({type:'join',ticket,name:identity(),version:3})
         $('network').textContent='直连已建立，等待入座'
         showLinks()
       }else setTimeout(()=>{if(!seats.some(p=>p?.link===link)) link.close()},8000)
@@ -221,11 +226,11 @@ function connect(){
 function onGuest(link,m){
   const index=seats.findIndex(p=>p?.link===link)
   if(index>=1) {
-    if(g&&!paused()&&modes[mode].rules.act(g,index,m))sync()
+    if(g&&!paused())hostAct(index,m)
     return
   }
   if(m.type!=='join' || typeof m.ticket!=='string'|| !/^[A-Z2-9]{16}$/.test(m.ticket))return
-  if(mode!=='flight'&&m.version!==2){
+  if(!(m.version>=3)){
     link.send({type:'reject'})
     setTimeout(()=>link.close(),600)
     toast('请好友刷新至新版大厅后再加入')
@@ -248,9 +253,26 @@ function onGuest(link,m){
   sync()
 }
 function paused(){return offline||players.some(p=>p.gone)}
+// 房主执行操作，对局结束时只结算一次积分。
+function hostAct(i,a){
+  if(!modes[mode].rules.act(g,i,a))return
+  if(ended()&&!g.scored){
+    g.scored=true
+    modes[mode].rules.score(g)?.forEach((d,k)=>{players[k].score=(players[k].score||0)+d})
+  }
+  sync()
+}
+function save(){
+  if(!owner)return
+  try{
+    sessionStorage[SAVE]=JSON.stringify({code,mode,solo,round,time:Date.now(),
+      players,tickets:seats.map(s=>s?.ticket||null),game:g?{...g,players:undefined,motion:undefined}:null})
+  }catch{}
+}
 function sync(){
   if(g)tone(g.turn===me?780:500)
   seats.forEach((p,i)=>p?.link?.send({type:'state',mode,me:i,players,game:!g||mode==='flight'?g:view(g,i)}))
+  save()
   render()
 }
 function addBot(){
@@ -263,7 +285,28 @@ function start(){
   if(!owner||players.length<modes[mode].min||paused())return
   net?.stop()
   $('manual').open=false
-  g=modes[mode].rules.create(players)
+  g=modes[mode].rules.create(players,round++%players.length)
+  sync()
+}
+// 回到房间大厅，可换游戏，也重新开放新朋友加入。
+function lobby(key=mode){
+  if(!owner||(g&&!ended())||paused())return
+  const {min,max}=modes[key]
+  if(players.filter(p=>!p.bot).length>max)return toast(modes[key].name+'最多 '+max+' 人')
+  if(key!==mode){
+    for(let i=players.length-1;i>0&&players.length>max;i--)if(players[i].bot){players.splice(i,1);seats.splice(i,1)}
+    players.forEach(p=>delete p.score)
+    round=0
+    choose(key)
+  }
+  g=null
+  lastRev=undefined
+  if(solo){
+    while(players.length<min)addBot()
+  }else if(net&&!net.accepting){
+    net.accepting=true
+    net.listen()
+  }
   sync()
 }
 function enter(isHost,practice=false){
@@ -283,6 +326,13 @@ function enter(isHost,practice=false){
   me=owner?0:-1
   players=owner?[{name:identity()}]:[]
   seats=owner?[null]:[]
+  round=0
+  showDesk()
+  if(solo){while(players.length<modes[mode].min)addBot();start()}
+  else {connect();render()}
+  tone(620)
+}
+function showDesk(){
   $('home').hidden=true
   $('share').hidden=true
   $('desk').hidden=false
@@ -290,9 +340,39 @@ function enter(isHost,practice=false){
   $('code').textContent=format(code)
   $('newOffer').hidden=owner
   $('explain').textContent=owner?'粘贴好友的请求并确认，再把生成的应答码发回给这位好友。':'复制本机请求发给房主，再粘贴房主的应答码。请保持页面打开。'
-  if(solo){while(players.length<modes[mode].min)addBot();start()}
-  else {connect();render()}
-  tone(620)
+}
+// 房主刷新或页面被系统回收后，从本标签页的 sessionStorage 恢复房间。
+function saved(){
+  try{
+    const data=JSON.parse(sessionStorage[SAVE]||'null')
+    if(data&&parseCode(data.code)&&Object.hasOwn(modes,data.mode)&&Date.now()-data.time<3*3600e3&&
+      Array.isArray(data.players)&&data.players.length===data.tickets?.length)return data
+  }catch{}
+  return null
+}
+function resume(data){
+  code=data.code;solo=!!data.solo;owner=true;me=0;round=data.round|0;ticket=newCode()
+  choose(data.mode)
+  players=data.players
+  seats=data.tickets.map(t=>t?{ticket:t,link:null}:null)
+  g=data.game
+  for(let i=players.length-1;i>0;i--){
+    if(players[i].bot)continue
+    if(g)players[i].gone=true
+    else{players.splice(i,1);seats.splice(i,1)}
+  }
+  if(g)g.players=players
+  showDesk()
+  if(!solo)connect()
+  sync()
+  toast(players.some(p=>p.gone)?'已恢复对局，请好友在原页面点“重新连接”':'已恢复房间')
+}
+const last=!incoming&&saved()
+if(last){
+  const b=$('resume')
+  b.hidden=false
+  b.textContent='↻ 继续上次的'+modes[last.mode].name+(last.solo?'练习':'房间')+(last.game?'（对局中）':'')
+  b.onclick=()=>resume(last)
 }
 $('host').onclick=()=>enter(true)
 $('solo').onclick=()=>incoming?location.replace(homeURL):enter(true,true)
@@ -304,7 +384,7 @@ function play(index){
 function sendAction(a){
   if(!g||motion||g.turn!==me||paused())return
   a.rev=g.rev
-  if(owner){if(modes[mode].rules.act(g,me,a))sync()}
+  if(owner)hostAct(me,a)
   else hostLink?.send(a)
 }
 $('roll').onclick=()=>play()
@@ -369,7 +449,22 @@ function renderFlight(animate){
     current.finished.then(()=>{clearTimeout(fallback);finish()})
   }
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&motion)render()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&motion)render();awake()})
+// 对局中保持屏幕常亮，避免手机锁屏断线。
+async function awake(){
+  const want=!!g&&!ended()&&!document.hidden
+  if(want&&!wake&&!waking&&navigator.wakeLock){
+    waking=true
+    try{
+      wake=await navigator.wakeLock.request('screen')
+      wake.addEventListener('release',()=>{wake=null})
+    }catch{}
+    waking=false
+  }else if(!want&&wake){
+    wake.release().catch(()=>{})
+    wake=null
+  }
+}
 function render(){
   clearTimeout(cpuTimer)
   motion?.cancel()
@@ -391,16 +486,30 @@ function render(){
   else preview(mode)
   players.forEach((p,i)=>{
     const el=document.createElement('div')
-    el.className='seat'+(g?.turn===i?' active':'')
+    el.className='seat'+(g?.turn===i?' active':'')+(p.gone?' gone':'')
     el.style.setProperty('--c',colors[i])
-    const stat=p.gone?'掉线':g?isFlight?g.planes[i].filter(d=>d===FINISH).length+'/4':state.counts[i]+' 张':i===0?'房主':''
-    el.innerHTML=(isFlight?jet:'<span class="chair">'+(mode==='mahjong'?'东南西北'[i]:g?.landlord===i?'地':i+1)+'</span>')+
-      '<div><strong>'+escape(p.name)+(i===me?' (我)':'')+'</strong><small class="metrics"></small></div><small>'+stat+'</small>'
+    const stat=p.gone?'掉线':g?isFlight?g.planes[i].filter(d=>d===FINISH).length+'/4':state.counts[i]+' 张':i===0?'房主':p.bot?'电脑':'就绪'
+    const seatName=mode==='mahjong'?(state?mahjong.wind(state,i):'东南西北'[i]):state?.landlord===i?'地':i+1
+    const sc=Math.round(Number(p.score))||0
+    const points=sc?'<b class="score'+(sc<0?' minus':'')+'">'+(sc>0?'+':'')+sc+'</b>':''
+    el.innerHTML=(isFlight?jet:'<span class="chair">'+seatName+'</span>')+
+      '<div><strong>'+escape(p.name)+(i===me?' <i>我</i>':'')+'</strong><small class="metrics"></small></div>'+points+'<small>'+stat+'</small>'
     if(owner&&!g&&p.bot)makeButton('移除',()=>{players.splice(i,1);seats.splice(i,1);sync()},el,'plain')
     crew.append(el)
   })
   showLinks()
   if(!g&&owner){
+    const humans=players.filter(p=>!p.bot).length
+    const bar=document.createElement('div')
+    bar.className='switcher'
+    bar.setAttribute('role','group')
+    bar.setAttribute('aria-label','换个游戏')
+    for(const [key,m] of Object.entries(modes)){
+      const b=makeButton(m.name,()=>lobby(key),bar,'')
+      b.setAttribute('aria-pressed',String(key===mode))
+      b.disabled=humans>m.max
+    }
+    wait.append(bar)
     if(players.length<max)makeButton('＋ 添加电脑',addBot,wait,'link')
     makeButton(players.length<min?'还差 '+(min-players.length)+' 人开局':'开始游戏',start,wait).disabled=players.length<min
   }
@@ -409,11 +518,14 @@ function render(){
     else makeButton('重试连接',()=>{connect();render()},wait,'secondary')
   }
   if(g){
-    const end=['won','draw'].includes(g.phase)
+    const end=ended()
     $('log').innerHTML=g.log.slice(0,3).map(s=>'<li>'+escape(s)+'</li>').join('')
-    if(end&&owner&&!paused()&&!motion)makeButton('再来一局',start,wait)
+    if(end&&owner&&!paused()&&!motion){
+      makeButton('再来一局',start,wait)
+      makeButton('回到房间 · 换游戏或加人',()=>lobby(),wait,'link')
+    }
     if(!motion&&!paused()&&owner&&!end&&players[g.turn].bot) {
-      cpuTimer=setTimeout(()=>{if(rules.act(g,g.turn,rules.bot(g)))sync()},isFlight?650:880)
+      cpuTimer=setTimeout(()=>hostAct(g.turn,rules.bot(g)),isFlight?650:880)
     }
   }
   if(offline){
@@ -435,4 +547,5 @@ function render(){
       },'确认接替'),session,'secondary')
     })
   }
+  awake()
 }

@@ -1,4 +1,4 @@
-import {colors, teams, FINISH, position, choices, flightPath} from './game.js?v=2'
+import {colors, teams, FINISH, position, choices, flightPath} from './game.js?v=4'
 export const jet='<svg aria-hidden="true"><use href="#jet"/></svg>'
 const board=document.querySelector('#board')
 const quarter=[[1,6],[2,6],[3,6],[4,6],[5,6],[6,5],[6,4],[6,3],[6,2],[6,1],[6,0],[7,0],[8,0]]

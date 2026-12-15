@@ -17,10 +17,10 @@ export function record(g,text){
 export function view(g,i){
   const {phase,turn,rev,log,hands}=g
   const common={phase,turn,rev,log,hand:hands[i],counts:hands.map(h=>h.length)}
-  if(g.wall)return {...common,left:g.wall.length,melds:g.melds,discards:g.discards,
-    claim:g.claim,options:g.turn===i?g.options:[],drawn:g.turn===i?g.drawn:null}
-  return {...common,landlord:g.landlord,bid:g.bid,kitty:g.landlord===-1?[]:g.kitty,
-    table:g.table,passes:g.passes,winner:g.winner}
+  if(g.wall)return {...common,left:g.wall.length,melds:g.melds,discards:g.discards,dealer:g.dealer,
+    winner:g.winner,from:g.from,claim:g.claim,options:g.turn===i?g.options:[],drawn:g.turn===i?g.drawn:null}
+  return {...common,landlord:g.landlord,bid:g.bid,kitty:g.landlord===-1?[]:g.kitty,first:g.first,
+    table:g.table,passes:g.passes,winner:g.winner,bombs:g.bombs,points:g.points,spring:g.spring}
 }
 export function remove(hand,cards) {
   for(const c of cards)hand.splice(hand.indexOf(c),1)

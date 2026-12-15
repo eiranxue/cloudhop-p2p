@@ -1,4 +1,4 @@
-import {record,remove,shuffled,sorted} from './cards.js'
+import {record,remove,shuffled,sorted} from './cards.js?v=4'
 export const ranks=['3','4','5','6','7','8','9','10','J','Q','K','A','2','小王','大王']
 export const rank=c=>c<52?c>>2:c-39
 function groups(cards){
@@ -19,19 +19,22 @@ export function pattern(cards){
   if(n===5&&triple>=0&&keys.length===2)return result('三带二',triple)
   if(quad>=0){
     if(n===6)return result('四带二',quad)
-    if(n===8&&bins.filter(b=>b.length===2).length===2)return result('四带两对',quad)
+    if(n===8&&bins.every((b,k)=>k===quad||b.length%2===0)&&bins.filter(b=>b.length===2).length+
+      bins.filter((b,k)=>k!==quad&&b.length===4).length*2===2)return result('四带两对',quad)
   }
   if(high<12 && high-keys[0]+1===keys.length){
     if(n>=5&&keys.length===n)return result('顺子')
     if(n>=6&&keys.every(k=>bins[k].length===2))return result('连对')
   }
+  // 飞机主体每组取 3 张，剩余的牌（可来自炸弹拆开）作为翅膀。
   for(let wing=0;wing<=2;wing++){
     const len=n/(3+wing)
     if(len<2||!Number.isInteger(len))continue
     for(let end=11;end>=len-1;end--){
-      const body=bins.slice(end-len+1,end+1)
-      if(!body.every(b=>b.length===3))continue
-      if(wing===2&&bins.filter(b=>b.length===2).length!==len)continue
+      const start=end-len+1
+      if(!bins.slice(start,end+1).every(b=>wing?b.length>=3:b.length===3))continue
+      const rest=bins.map((b,k)=>b.length-(k>=start&&k<=end?3:0))
+      if(wing===2&&!rest.every(c=>c%2===0))continue
       return result(['飞机','飞机带单','飞机带对'][wing],end)
     }
   }
@@ -43,11 +46,18 @@ export function beats(next,prev){
   if(next.kind===prev.kind)return next.n===prev.n&&next.value>prev.value
   return next.kind==='王炸'||(next.kind==='炸弹'&&prev.kind!=='王炸')
 }
-export function create(players){
+export function create(players,first=0){
   const deck=shuffled(54)
   const hands=players.map(()=>sorted(deck.splice(0,17)))
-  return {players,hands,kitty:deck,phase:'bid',bid:0,best:-1,bids:0,landlord:-1,
-    table:null,passes:0,turn:0,rev:0,log:['每人 17 张牌，按座次叫分。']}
+  return {players,hands,kitty:deck,phase:'bid',bid:0,best:-1,bids:0,landlord:-1,first,
+    table:null,passes:0,turn:first,rev:0,bombs:0,plays:players.map(()=>0),
+    log:['每人 17 张牌，'+players[first].name+' 先叫分。']}
+}
+// 底分 × 2^炸弹数 × 春天翻倍，地主收或付两家。
+export function score(g){
+  if(g.phase!=='won')return null
+  const sign=g.winner==='地主'?1:-1
+  return g.players.map((_,i)=>i===g.landlord?2*g.points*sign:-g.points*sign)
 }
 export function act(g,i,a){
   if(g.turn!==i||a?.rev!==g.rev||g.phase==='won')return false
@@ -61,7 +71,7 @@ export function act(g,i,a){
     if(++g.bids===3||n===3){
       if(g.best===-1){
         const rev=g.rev
-        Object.assign(g,create(g.players),{rev})
+        Object.assign(g,create(g.players,(g.first+1)%3),{rev})
         text='无人叫分，重新发牌'
       }else{
         g.phase='play'
@@ -85,12 +95,17 @@ export function act(g,i,a){
   remove(h,cards)
   g.table={cards:sorted(cards.slice()),hand,who:i}
   g.passes=0
+  g.plays[i]++
+  if(hand.kind==='炸弹'||hand.kind==='王炸')g.bombs++
   let text=name+' 出了'+hand.kind
   if(h.length)g.turn=(i+1)%3
   else{
     g.phase='won'
     g.winner=i===g.landlord?'地主':'农民'
-    text+='，'+g.winner+'获胜！'
+    const farmers=g.plays.reduce((n,c,k)=>k===g.landlord?n:n+c,0)
+    g.spring=g.winner==='地主'?farmers===0:g.plays[g.landlord]===1
+    g.points=g.bid*2**g.bombs*(g.spring?2:1)
+    text+='，'+g.winner+'获胜！'+(g.spring?(g.winner==='地主'?'春天！':'反春！'):'')+'本局 '+g.points+' 分'
   }
   return record(g,text)
 }

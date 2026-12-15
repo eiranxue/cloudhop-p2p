@@ -1,4 +1,10 @@
 // 非 trickle ICE：每位客人发一份邀请，房主回一份应答。手动模式复用同一份密文。
+import {turn} from './ice.js?v=4'
+// 国内可达的 STUN 放在前面；TURN 中继在 ice.js 里可选配置。
+export const iceServers=[
+  {urls:['stun:stun.miwifi.com:3478','stun:stun.chat.bilibili.com:3478']},
+  {urls:'stun:stun.cloudflare.com:3478'},{urls:'stun:stun.l.google.com:19302'},
+  ...turn]
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), x=>alphabet[x%32]).join('')
 export function parseCode(s) {
@@ -136,9 +142,7 @@ export class Room {
   }
   // Guest initiates a data-only connection. No TURN configuration, no media permission.
   make(id) {
-    const pc=new RTCPeerConnection({iceServers:[
-      {urls:'stun:stun.cloudflare.com:3478'}, {urls:'stun:stun.miwifi.com:3478'},
-      {urls:'stun:stun.l.google.com:19302'}]})
+    const pc=new RTCPeerConnection({iceServers})
     const link={pc,id,close:()=>{
       if(link.closed) return
       link.closed=true
@@ -196,7 +200,7 @@ export class Room {
     const {pc,id}=link
     const complete=new Promise(r=>pc.onicecandidate=e=>{if(!e.candidate) r()})
     await pc.setLocalDescription()
-    if(pc.iceGatheringState!=='complete') await Promise.race([complete,sleep(4200)])
+    if(pc.iceGatheringState!=='complete') await Promise.race([complete,sleep(turn.length?6500:4200)])
     if(link.closed) return
     const {type,sdp}=pc.localDescription
     link.signal=await this.seal({type,sdp,id,time:Date.now()})
