@@ -23,7 +23,10 @@ button{font-weight:700;cursor:pointer;transition:filter .15s,transform .15s,back
 button:hover:enabled{filter:brightness(1.04);transform:translateY(-1px)}
 button:active:enabled{transform:translateY(1px) scale(.99)}
 button:disabled{cursor:default}
-header,main,footer{position:relative;width:min(1140px,94%);margin:auto}
+header,main,footer{position:relative;width:min(1180px,94%);margin:auto}
+body.mj-play header,body.mj-play main,body.mj-play footer{width:min(1540px,96%)}
+body.mj-play header{padding:13px 0}
+body.mj-play footer{padding:12px 0}
 header,nav,.brand,.row,.join,.field,.split,.seat,#roll,.ticket>label{display:flex;align-items:center}
 header{justify-content:space-between;padding:22px 0}
 .brand{font-size:22px;font-weight:800;letter-spacing:.5px;gap:10px}
@@ -33,6 +36,10 @@ nav{gap:8px}
 nav button,.plain,.join button{border-radius:12px;padding:10px 15px;background:#ffffffc4;box-shadow:0 1px 2px #1a3d661a,inset 0 0 0 1px #ffffff;font-size:14px;backdrop-filter:blur(8px)}
 #sound{display:grid;place-content:center;width:42px;height:42px;padding:0}
 main{display:grid;grid-template-columns:minmax(0,1fr) min(37%,400px);align-items:center;gap:clamp(24px,4vw,60px);min-height:calc(100svh - 150px);justify-content:center}
+body.mj-play main{grid-template-columns:minmax(0,1fr) minmax(292px,322px);gap:clamp(18px,2vw,30px);min-height:calc(100svh - 118px)}
+body.mj-play #desk{padding:20px 5.5%}
+body.mj-play .head b{font-size:15.5px;white-space:nowrap}
+body.mj-play .head .plain{font-size:12.5px;padding:6px 10px}
 #table{
   width:100%;
   max-width:max(495px,calc(100svh - 176px));
@@ -395,9 +402,9 @@ dialog[open]{animation:pop .2s ease-out}
 dialog::backdrop{background:#12345366;backdrop-filter:blur(4px)}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:6vh;border-radius:14px;background:#17324ff0;backdrop-filter:blur(8px);color:white;display:none;padding:12px 20px;max-width:90vw;z-index:20;font-size:14px;width:max-content;box-shadow:0 12px 30px -10px #17324f99}
 @media(max-width:860px){
- header,main{width:min(95%,600px)}header{padding:14px 3px}.brand{font-size:19px;gap:6px}.brand img{width:34px}.brand small{display:none}
+ header,main,body.mj-play header,body.mj-play main,body.mj-play footer{width:min(96%,640px)}header,body.mj-play header{padding:14px 3px}.brand{font-size:19px;gap:6px}.brand img{width:34px}.brand small{display:none}
  nav button{padding:9px 12px;font-size:13px}#sound{height:36px;width:36px}
- main{display:flex;flex-direction:column;min-height:0;gap:22px}
+ main,body.mj-play main{display:flex;flex-direction:column;min-height:0;gap:22px}
  #table{width:100%;max-width:94vw;box-shadow:var(--shadow)}
  aside{order:-1;width:min(100%,440px)}
  .banner{padding:22px 0 18px 7%}.ticket,#desk{padding:18px 6%}

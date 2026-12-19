@@ -749,9 +749,263 @@ button.uno-deck{
 }
 
 /* 手牌尺寸 */
-.mahjong .hand .face.mj-tile{font-size:5.15cqw}
+.mahjong .hand .face.mj-tile{font-size:3.45cqw}
 .poker .hand .face.pk-card{font-size:5.45cqw}
 .uno .hand .face.uno-card{font-size:5.15cqw}
+
+body.mj-play #table.cardtable{
+  max-width:1180px;
+  padding:1.05%;
+  border-radius:28px
+}
+body.mj-play #felt.mahjong{
+  border-radius:20px
+}
+body.mj-play #felt.mahjong .desk-title{
+  margin:1.75cqw 2.4cqw 1.05cqw;
+  font-size:clamp(12px,1.55cqw,16px)
+}
+body.mj-play #felt.mahjong .desk-title span,
+body.mj-play #felt.mahjong .desk-title strong{
+  padding:.38cqw 1.35cqw
+}
+
+/* 四方麻将桌面布局（上家左 · 对家上 · 下家右 · 我在下） */
+.mj-arena{
+  position:relative;
+  z-index:1;
+  flex:1;
+  display:grid;
+  grid-template-columns:minmax(78px,10.8cqw) minmax(0,1fr) minmax(78px,10.8cqw);
+  grid-template-rows:auto minmax(0,1fr);
+  grid-template-areas:
+    "top top top"
+    "left center right";
+  gap:1cqw 1.15cqw;
+  padding:0 2cqw 1.1cqw;
+  align-items:stretch;
+  min-height:0
+}
+.mj-top{
+  grid-area:top;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:.6cqw 1.4cqw;
+  padding:.75cqw 1.4cqw;
+  border-radius:1.4cqw
+}
+.mj-top .opp-meta{
+  display:flex;
+  align-items:baseline;
+  gap:.7cqw;
+  min-width:0
+}
+.mj-top .opp-meta small{margin-top:0;white-space:nowrap}
+.mj-side{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:flex-start;
+  gap:.75cqw;
+  padding:.9cqw .6cqw;
+  border-radius:1.4cqw;
+  min-width:0
+}
+.mj-left{grid-area:left}
+.mj-right{grid-area:right}
+.mj-side .opp-meta{width:100%}
+.mj-side strong{font-size:clamp(11px,1.28cqw,14px)}
+.mj-side small{font-size:clamp(10px,1.05cqw,12px)}
+.mj-top strong{font-size:clamp(12px,1.4cqw,15px)}
+.mj-top small{font-size:clamp(11px,1.15cqw,13px)}
+
+/* 对手 3D 翡翠玉背麻将牌 */
+.mj-opp-tiles{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:.7cqw;
+  flex-wrap:wrap;
+  max-width:100%
+}
+.mj-opp-tiles.vertical{
+  flex-direction:column;
+  flex-wrap:nowrap;
+  flex:1;
+  justify-content:center;
+  gap:.65cqw;
+  width:100%
+}
+.mj-backs{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  line-height:1
+}
+.mj-backs.horizontal{
+  gap:.22cqw;
+  flex-wrap:nowrap;
+  max-width:100%
+}
+.mj-backs.horizontal .mj-back{
+  display:block;
+  flex-shrink:0;
+  width:2.05cqw;
+  height:2.72cqw;
+  border-radius:.34cqw;
+  border-top:.28cqw solid #f6eedb;
+  border-left:1px solid #d9efe5aa;
+  border-right:1px solid #08483499;
+  border-bottom:.16cqw solid #063d2b;
+  background:
+    linear-gradient(155deg,#3ad39b 0%,#189c6f 54%,#0d6e4e 100%);
+  box-shadow:
+    inset 0 .1cqw 0 #b7f9df70,
+    inset 0 0 0 1px #0d6a4c55,
+    0 .22cqw .4cqw #02140e78
+}
+.mj-backs.horizontal .mj-back.is-drawn{
+  margin-left:.75cqw;
+  box-shadow:
+    0 0 0 .2cqw #ffd463,
+    0 0 .9cqw #ffd46388,
+    0 .22cqw .4cqw #02140e78
+}
+.mj-backs.vertical{
+  flex-direction:column;
+  gap:0;
+  padding:.25cqw 0
+}
+.mj-backs.vertical .mj-back{
+  display:block;
+  flex-shrink:0;
+  width:3.65cqw;
+  height:1.82cqw;
+  border-radius:.32cqw;
+  background:linear-gradient(175deg,#38d199 0%,#179b6f 58%,#0c6d4d 100%);
+  border-top:1px solid #a8f5d666;
+  border-bottom:.15cqw solid #063a29;
+  box-shadow:
+    inset 0 1px 0 #cbffea55,
+    0 .22cqw .32cqw #02150f78
+}
+.mj-backs.vertical .mj-back+.mj-back{
+  margin-top:-.26cqw
+}
+.mj-left .mj-backs.vertical .mj-back{
+  border-right:.32cqw solid #f5edd9;
+  border-left:1px solid #084b36aa
+}
+.mj-right .mj-backs.vertical .mj-back{
+  border-left:.32cqw solid #f5edd9;
+  border-right:1px solid #084b36aa
+}
+.mj-backs.vertical .mj-back.is-drawn{
+  margin-top:.55cqw;
+  box-shadow:
+    0 0 0 .2cqw #ffd463,
+    0 0 .85cqw #ffd46388,
+    0 .22cqw .32cqw #02150f78
+}
+.mj-side .melds{
+  gap:.35cqw;
+  justify-content:center
+}
+.mj-side .melds>span{
+  padding:.2cqw .26cqw;
+  gap:.1cqw
+}
+.mj-side .melds .face.mj-tile{
+  font-size:1.12cqw
+}
+.mj-top .melds .face.mj-tile{
+  font-size:1.45cqw
+}
+.opponent .mj-opp-tiles{margin-top:.4cqw}
+.mj-top .mj-opp-tiles,.mj-side .mj-opp-tiles{margin-top:0}
+
+/* 观战态或紧凑列表时对手也显示迷你翡翠牌背 */
+.opponents .mj-backs.horizontal .mj-back{
+  width:1.45cqw;
+  height:2.05cqw;
+  border-top-width:.2cqw
+}
+
+#felt.mahjong.mj-quad .center{
+  grid-area:center;
+  min-height:22cqw;
+  padding:0;
+  gap:.8cqw
+}
+#felt.mahjong .river{
+  padding:1.1cqw 1.3cqw;
+  gap:.65cqw;
+  border-radius:1.6cqw;
+  flex:1;
+  align-content:space-evenly
+}
+#felt.mahjong .river>div{
+  gap:1cqw;
+  min-height:4.6cqw
+}
+#felt.mahjong .wind-seal{
+  width:3.2cqw;
+  height:3.2cqw;
+  font-size:1.65cqw
+}
+#felt.mahjong .river .face.mj-tile{
+  font-size:1.95cqw
+}
+#felt.mahjong .personal{
+  padding:1.05cqw 1.6cqw 1.75cqw
+}
+#felt.mahjong .myrole{
+  min-height:3.2cqw;
+  font-size:clamp(12px,1.45cqw,15px);
+  gap:.9cqw
+}
+#felt.mahjong .myrole-tag{
+  padding:.28cqw 1.15cqw
+}
+#felt.mahjong .sort-btn{
+  padding:.3cqw 1.2cqw;
+  font-size:clamp(11px,1.25cqw,13px)
+}
+#felt.mahjong .myrole .melds .face.mj-tile{
+  font-size:1.55cqw
+}
+#felt.mahjong .wait-hint{
+  margin:.65cqw auto -.2cqw;
+  padding:.48cqw 1.25cqw;
+  font-size:clamp(11px,1.3cqw,13.5px)
+}
+#felt.mahjong .hand{
+  min-height:10.4cqw;
+  margin:1.35cqw 0 1.25cqw;
+  gap:0
+}
+.handrow.mj-single{
+  flex-wrap:nowrap;
+  gap:.32cqw;
+  width:100%
+}
+.mahjong .hand .face.mj-tile{font-size:3.45cqw}
+.mahjong .hand .drawn{margin-left:0}
+.mahjong .hand .drawn.drawn-gap{margin-left:1.25cqw}
+.mahjong .hand button:hover:enabled{translate:0 -.55cqw}
+.mahjong .hand button[aria-pressed=true]{translate:0 -1.25cqw}
+.mahjong .hand button[aria-pressed=true]:hover:enabled{translate:0 -1.4cqw}
+body.mj-play #felt.mahjong .controls{
+  min-height:4.6cqw;
+  gap:1cqw;
+  font-size:clamp(13px,1.55cqw,16.5px)
+}
+body.mj-play #felt.mahjong .controls button{
+  padding:.82cqw 2.45cqw;
+  border-radius:1.25cqw
+}
 
 /* 麻将/UNO 摸牌高亮区隔 */
 .hand .drawn{margin-left:1.9cqw}
@@ -910,12 +1164,81 @@ button.uno-deck{
 
 /* ===== 移动端响应式适配 (<=860px) ===== */
 @media(max-width:860px){
-  body.inplay #table.cardtable{max-width:100%;width:100%}
+  body.inplay #table.cardtable,body.mj-play #table.cardtable{max-width:100%;width:100%;padding:2%}
   #table.cardtable{padding:2.1%;border-radius:24px}
   #felt{aspect-ratio:auto;min-height:94vw;border-radius:17px}
   .inplay #felt{min-height:0}
   .inplay .center{min-height:28cqw}
-  .mahjong .hand .face.mj-tile{font-size:6.05cqw}
+  body.mj-play #felt.mahjong .desk-title{margin:2.8cqw 3.2cqw 1.6cqw;font-size:clamp(12px,3.1cqw,14px)}
+  .mj-arena{
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    grid-template-rows:auto auto;
+    grid-template-areas:
+      "left top right"
+      "center center center";
+    gap:1.6cqw;
+    padding:0 2.4cqw 1.6cqw
+  }
+  .mj-top,.mj-side{
+    flex-direction:column;
+    padding:1.5cqw 1.1cqw;
+    gap:1cqw;
+    border-radius:2.2cqw
+  }
+  .mj-top .opp-meta,.mj-side .opp-meta{
+    display:block;
+    text-align:center;
+    width:100%
+  }
+  .mj-top strong,.mj-side strong{font-size:clamp(11px,2.9cqw,13px)}
+  .mj-top small,.mj-side small{font-size:clamp(10px,2.4cqw,11.5px)}
+  .mj-opp-tiles,.mj-opp-tiles.vertical{
+    flex-direction:row;
+    flex-wrap:wrap;
+    gap:.8cqw;
+    width:100%
+  }
+  .mj-backs.horizontal,.mj-backs.vertical{
+    flex-direction:row;
+    gap:0;
+    padding:0;
+    max-width:100%
+  }
+  .mj-backs.horizontal .mj-back,
+  .mj-backs.vertical .mj-back{
+    width:2.6cqw;
+    height:3.6cqw;
+    border-radius:.4cqw;
+    border-top:.32cqw solid #f6eedb;
+    border-left:1px solid #d9efe5aa;
+    border-right:1px solid #08483499;
+    border-bottom:.16cqw solid #063d2b
+  }
+  .mj-backs.horizontal .mj-back+.mj-back,
+  .mj-backs.vertical .mj-back+.mj-back{
+    margin-top:0;
+    margin-left:-1.15cqw
+  }
+  .mj-backs.horizontal .mj-back.is-drawn,
+  .mj-backs.vertical .mj-back.is-drawn{
+    margin-top:0;
+    margin-left:-.4cqw;
+    transform:translateY(-.35cqw)
+  }
+  .mj-side .melds .face.mj-tile,.mj-top .melds .face.mj-tile{font-size:2.1cqw}
+  #felt.mahjong.mj-quad .center{min-height:30cqw}
+  #felt.mahjong .river{padding:1.8cqw 2cqw;gap:1.1cqw}
+  #felt.mahjong .river>div{min-height:6cqw;gap:1.4cqw}
+  #felt.mahjong .river .face.mj-tile,.melds .face.mj-tile{font-size:2.85cqw}
+  #felt.mahjong .wind-seal{width:5.2cqw;height:5.2cqw;font-size:2.8cqw}
+  #felt.mahjong .personal{padding:2cqw 1.2cqw 3.4cqw}
+  #felt.mahjong .myrole{font-size:clamp(11px,3cqw,13.5px);min-height:6cqw}
+  #felt.mahjong .hand{min-height:13cqw;margin:2.2cqw 0 2.4cqw}
+  .handrow.mj-single{gap:.18cqw}
+  .mahjong .hand .face.mj-tile{font-size:3.48cqw}
+  .mahjong .hand .drawn.drawn-gap{margin-left:.65cqw}
+  body.mj-play #felt.mahjong .controls{min-height:39px;gap:2cqw;font-size:clamp(13px,3.6cqw,15px)}
+  body.mj-play #felt.mahjong .controls button{padding:1.8cqw 3.8cqw;border-radius:2cqw}
   .poker .hand .face.pk-card{font-size:5.85cqw}
   .poker .handrow.overlap .face.pk-card{font-size:6.05cqw}
   .poker .handrow.overlap button+button{margin-left:-3.1cqw}

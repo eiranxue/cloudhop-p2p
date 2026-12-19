@@ -10,6 +10,8 @@ const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll
 
 let pokerDesc=true
 try{if(localStorage.pokerSort==='asc')pokerDesc=false}catch{}
+let mjAutoSort=true
+try{if(localStorage.mjAutoSort==='drawRight')mjAutoSort=false}catch{}
 let selected=new Set()
 let lastMode='',lastRev=-1,lastSession=''
 let hintIndex=-1,lastHintRev=-1
@@ -52,6 +54,14 @@ const labels=(g,i,mode)=>{
 function melds(g,i){
   return '<div class="melds">'+g.melds[i].map(m=>'<span>'+strip(m.tiles,'mahjong')+'</span>').join('')+'</div>'
 }
+function mjBacks(count,orientation='horizontal',hasDrawn=false){
+  if(count<=0)return ''
+  const tiles=Array.from({length:count},(_,k)=>{
+    const drawn=hasDrawn&&k===count-1?' is-drawn':''
+    return '<i class="mj-back'+drawn+'" aria-hidden="true"></i>'
+  }).join('')
+  return '<div class="mj-backs '+orientation+'" aria-hidden="true">'+tiles+'</div>'
+}
 function cardsRow(arr,mode,fresh=false){
   return '<div class="played'+(fresh?' fresh':'')+(arr.length>=7?' crowded':'')+'" style="--n:'+arr.length+'">'+strip(arr,mode)+'</div>'
 }
@@ -81,6 +91,7 @@ export function preview(mode){
   felt.hidden=mode==='flight'
   document.getElementById('board').hidden=!felt.hidden
   tableEl.classList.toggle('cardtable',!felt.hidden)
+  document.body.classList.remove('mj-play')
   if(felt.hidden){
     delete tableEl.dataset.mode
     return
@@ -137,22 +148,28 @@ export function drawTable(mode,g,players,me,paused,send) {
 
   tableEl.classList.add('cardtable')
   tableEl.dataset.mode=mode
+  document.body.classList.toggle('mj-play',mj)
 
   // 对手区按真实牌桌视角排布：从左到右为 上家 → 对家 → 下家；观战者展示全部玩家。
   const n=players.length
   const order=spectating
     ?Array.from({length:n},(_,i)=>i)
     :Array.from({length:n-1},(_,k)=>(me-1-k+n*2)%n)
-  const opponents=order.map(i=>{
+  const renderOpponent=(i,extraCls='',orientation='horizontal')=>{
     const cnt=g.counts[i]
     const alertBadge=!end&&cnt>0&&(pk&&cnt<=2?'<b class="alert">'+(cnt===1?'报单':'报双')+'</b>':
       uno&&cnt===1?'<b class="alert uno-alert">UNO!</b>':'')
     const backCount=Math.min(6,cnt)
+    const hasDrawn=mj&&!end&&!g.claim&&i===g.turn&&cnt%3===2
     const roleCls=(mj&&i===g.dealer?' is-vip':'')+(pk&&i===g.landlord?' is-vip':'')
-    return '<div class="opponent '+(i===g.turn&&!end?'current':'')+roleCls+'" data-seat="'+i+'">'+
-      '<strong>'+who(i)+alertBadge+'</strong><small>'+labels(g,i,mode)+' · '+cnt+' 张</small>'+
-      (mj?melds(g,i):'<div class="backs">'+'<i></i>'.repeat(backCount)+'</div>')+'</div>'
-  }).join('')
+    const tilesHtml=mj
+      ?'<div class="mj-opp-tiles '+orientation+'">'+(end?'':mjBacks(cnt,orientation,hasDrawn))+melds(g,i)+'</div>'
+      :'<div class="backs">'+'<i></i>'.repeat(backCount)+'</div>'
+    return '<div class="opponent '+(i===g.turn&&!end?'current':'')+roleCls+(extraCls?' '+extraCls:'')+'" data-seat="'+i+'">'+
+      '<div class="opp-meta"><strong>'+who(i)+alertBadge+'</strong><small>'+labels(g,i,mode)+' · '+cnt+' 张</small></div>'+
+      tilesHtml+'</div>'
+  }
+  const opponents=order.map(i=>renderOpponent(i)).join('')
 
   const title=paused?'对局暂停':g.phase==='draw'?'流局':end?(
     mj?who(g.winner)+(g.from<0?' 自摸':' 胡牌'):
@@ -210,18 +227,38 @@ export function drawTable(mode,g,players,me,paused,send) {
     ?'<div class="myrole">👀 观战中 · 下局自动轮换上桌</div>'
     :'<div class="myrole" data-seat="'+me+'"><span class="myrole-tag">'+labels(g,me,mode)+' · 我的手牌</span>'+
       (mj?melds(g,me):'')+
+      (mj?'<button type="button" class="sort-btn" id="sortMj" title="切换新摸牌是否自动插入排序">'+(mjAutoSort?'自动理牌':'摸牌靠右')+'</button>':'')+
       (pk?'<button type="button" class="sort-btn" id="sortPoker" title="切换手牌顺序">'+(pokerDesc?'大→小':'小→大')+'</button>':'')+
       '</div>'
 
-  felt.className=mode+(spectating?' spectating':'')
-  felt.innerHTML='<div class="felt-ornament" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'+
-    '<div class="desk-title"><span>'+headLeft+'</span><strong>'+title+'</strong></div>'+
-    '<div class="opponents">'+opponents+'</div>'+
-    '<div class="center">'+center+'</div>'+
-    '<div class="personal">'+roleHeader+'<div class="wait-slot"></div><div class="hand"></div><div class="controls"></div></div>'
+  const mjFourSide=mj&&!spectating&&order.length===3
+  felt.className=mode+(spectating?' spectating':'')+(mjFourSide?' mj-quad':'')
+  if(mjFourSide){
+    const oppLeft=renderOpponent(order[0],'mj-side mj-left','vertical')
+    const oppTop=renderOpponent(order[1],'mj-top','horizontal')
+    const oppRight=renderOpponent(order[2],'mj-side mj-right','vertical')
+    felt.innerHTML='<div class="felt-ornament" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'+
+      '<div class="desk-title"><span>'+headLeft+'</span><strong>'+title+'</strong></div>'+
+      '<div class="mj-arena">'+oppTop+oppLeft+'<div class="center">'+center+'</div>'+oppRight+'</div>'+
+      '<div class="personal">'+roleHeader+'<div class="wait-slot"></div><div class="hand"></div><div class="controls"></div></div>'
+  }else{
+    felt.innerHTML='<div class="felt-ornament" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'+
+      '<div class="desk-title"><span>'+headLeft+'</span><strong>'+title+'</strong></div>'+
+      '<div class="opponents">'+opponents+'</div>'+
+      '<div class="center">'+center+'</div>'+
+      '<div class="personal">'+roleHeader+'<div class="wait-slot"></div><div class="hand"></div><div class="controls"></div></div>'
+  }
 
   paintBubbles()
 
+  if(mj){
+    const sortMjBtn=felt.querySelector('#sortMj')
+    if(sortMjBtn)sortMjBtn.onclick=()=>{
+      mjAutoSort=!mjAutoSort
+      try{localStorage.mjAutoSort=mjAutoSort?'auto':'drawRight'}catch{}
+      drawTable(mode,g,players,me,paused,send)
+    }
+  }
   if(pk){
     const sortBtn=felt.querySelector('#sortPoker')
     if(sortBtn)sortBtn.onclick=()=>{
@@ -255,9 +292,20 @@ export function drawTable(mode,g,players,me,paused,send) {
   // 整理我的手牌并清理已经打出的旧选中项。
   let cards=g.hand.slice()
   if(pk)cards=orderPoker(cards)
-  if(mj&&g.drawn!=null){
-    const idx=cards.indexOf(g.drawn)
-    if(idx>=0)cards.push(...cards.splice(idx,1))
+  let mjDrawnPos=-1
+  if(mj){
+    cards.sort((a,b)=>a-b)
+    if(g.drawn!=null){
+      if(mjAutoSort){
+        mjDrawnPos=cards.lastIndexOf(g.drawn)
+      }else{
+        const idx=cards.indexOf(g.drawn)
+        if(idx>=0){
+          cards.push(...cards.splice(idx,1))
+          mjDrawnPos=cards.length-1
+        }
+      }
+    }
   }
   const seenOcc=new Map()
   const keyOf=(n)=>{
@@ -318,7 +366,7 @@ export function drawTable(mode,g,players,me,paused,send) {
 
   // 非当前回合在 play 阶段仍允许点选理牌/预选（麻将响应 claim、斗地主叫分、结束或暂停时禁用）。
   const canSelect=!end&&!paused&&!(mj&&g.claim)&&!(pk&&g.phase==='bid')
-  const rowSize=mj?7:uno?9:10
+  const rowSize=mj?Math.max(1,keyedCards.length):uno?9:10
   let pointerDrag=null
 
   const toggleCard=(item,forceMode=null)=>{
@@ -402,7 +450,7 @@ export function drawTable(mode,g,players,me,paused,send) {
   for(let start=0;start<keyedCards.length;start+=rowSize){
     const row=document.createElement('div')
     const chunk=keyedCards.slice(start,start+rowSize)
-    row.className='handrow'+(pk&&chunk.length>=7?' overlap':'')+(uno&&chunk.length>=7?' uno-tight':'')
+    row.className='handrow'+(mj?' mj-single':'')+(pk&&chunk.length>=7?' overlap':'')+(uno&&chunk.length>=7?' uno-tight':'')
     hand.append(row)
     chunk.forEach((item,k)=>{
       const n=item.n
@@ -414,7 +462,10 @@ export function drawTable(mode,g,players,me,paused,send) {
       b.disabled=!canSelect||unoDim
       b.dataset.id=item.id
       b.innerHTML=face(n,mode)
-      if(mj&&g.drawn!=null&&start+k===keyedCards.length-1)b.classList.add('drawn')
+      if(mj&&g.drawn!=null&&start+k===mjDrawnPos){
+        b.classList.add('drawn')
+        if(!mjAutoSort)b.classList.add('drawn-gap')
+      }
       if(uno&&g.drawn!=null&&n===g.drawn)b.classList.add('drawn')
       if(unoDim)b.classList.add('dim')
       b.setAttribute('aria-label',mj?tile(n):uno?(unoInfo(n).wild?unoInfo(n).label:unoColorNames[unoInfo(n).color]+unoInfo(n).label):
