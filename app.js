@@ -1,13 +1,13 @@
-import {choices,colors,teams,FINISH} from './game.js?v=5'
-import * as flight from './game.js?v=5'
-import * as mahjong from './mahjong.js?v=5'
-import * as poker from './poker.js?v=5'
-import * as uno from './uno.js?v=5'
-import {view} from './cards.js?v=5'
-import {preview,drawTable,setTableMuted,resetTableSelection,showTableBubble} from './table.js?v=5'
-import {initBoard,drawBoard,jet,fly,previewMove} from './board.js?v=5'
-import {Room,newCode,parseCode} from './network.js?v=5'
-import {playSound} from './sound.js?v=5'
+import {choices,colors,teams,FINISH} from './game.js?v=6'
+import * as flight from './game.js?v=6'
+import * as mahjong from './mahjong.js?v=6'
+import * as poker from './poker.js?v=6'
+import * as uno from './uno.js?v=6'
+import {view} from './cards.js?v=6'
+import {preview,drawTable,setTableMuted,resetTableSelection,showTableBubble} from './table.js?v=6'
+import {initBoard,drawBoard,jet,fly,previewMove} from './board.js?v=6'
+import {Room,newCode,parseCode} from './network.js?v=6'
+import {playSound} from './sound.js?v=6'
 
 const $=id=>document.getElementById(id)
 const escape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
@@ -627,7 +627,9 @@ function showLinks(){
 }
 function faceDie(n){
   const die=$('roll').firstElementChild
-  die.innerHTML=patterns[(n||5)-1].map(v=>'<i style="grid-area:'+Math.ceil(v/3)+' / '+((v-1)%3+1)+'"></i>').join('')
+  const val=n||5
+  die.dataset.val=String(val)
+  die.innerHTML=patterns[val-1].map(v=>'<i style="grid-area:'+Math.ceil(v/3)+' / '+((v-1)%3+1)+'"></i>').join('')
   die.setAttribute('aria-label',n?n+' 点':'骰子')
 }
 function tumble(){
@@ -638,6 +640,7 @@ function tumble(){
   return {finished:anim.finished.catch(()=>{}),cancel(){clearInterval(timer);anim.cancel()}}
 }
 function renderFlight(animate){
+  preview('flight')
   const seat=mySeat()
   const moving=animate&&g.motion.type==='move'
   if(moving){

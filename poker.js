@@ -1,4 +1,4 @@
-import {record,remove,shuffled,sorted} from './cards.js?v=5'
+import {record,remove,shuffled,sorted} from './cards.js?v=6'
 export const ranks=['3','4','5','6','7','8','9','10','J','Q','K','A','2','小王','大王']
 export const rank=c=>c<52?c>>2:c-39
 function groups(cards){

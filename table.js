@@ -1,9 +1,11 @@
-import {ranks,rank,hints,pattern,beats} from './poker.js?v=5'
-import {tile,wind,waits,waitsAfter} from './mahjong.js?v=5'
-import {colors as unoColors,colorNames as unoColorNames,cardInfo as unoInfo,playable as unoPlayable} from './uno.js?v=5'
-import {playSound} from './sound.js?v=5'
+import {ranks,rank,hints,pattern,beats} from './poker.js?v=6'
+import {tile,wind,waits,waitsAfter} from './mahjong.js?v=6'
+import {colors as unoColors,colorNames as unoColorNames,cardInfo as unoInfo,playable as unoPlayable} from './uno.js?v=6'
+import {playSound} from './sound.js?v=6'
+import {renderCardFace} from './art.js?v=6'
 
 const felt=document.getElementById('felt')
+const tableEl=document.getElementById('table')
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 
 let pokerDesc=true
@@ -40,32 +42,7 @@ function paintBubbles(){
   }
 }
 
-function mjSuitClass(n){
-  if(n<9)return 'suit0'
-  if(n<18)return 'suit1'
-  if(n<27)return 'suit2'
-  if(n===31)return 'suit-zhong'
-  if(n===32)return 'suit-fa'
-  if(n===33)return 'suit-bai'
-  return 'suit-wind'
-}
-function face(n,mode){
-  if(mode==='mahjong'){
-    const label=tile(n)
-    const cls=mjSuitClass(n)
-    if(n===33)return '<span class="face '+cls+'"><span class="bai-box">白</span></span>'
-    return '<span class="face '+cls+'">'+label[0]+(label[1]?'<em>'+label[1]+'</em>':'')+'</span>'
-  }
-  if(mode==='uno'){
-    const info=unoInfo(n)
-    const cls=info.wild?'uno-wild':'uno-'+unoColors[info.color]
-    return '<span class="face uno-card '+cls+'"><i class="corner">'+info.short+'</i><b class="oval">'+info.short+'</b></span>'
-  }
-  const symbol='♠♥♣♦'[n%4]
-  const red=n>=52?n===53:n%2
-  const label=n>=52?'<span class="joker">'+ranks[rank(n)]+'</span>':ranks[rank(n)]
-  return '<span class="face '+(red?'red':'')+'">'+label+'<em>'+(n>=52?'★':symbol)+'</em></span>'
-}
+const face=(n,mode)=>renderCardFace(n,mode)
 const strip=(cards,mode)=>cards.map(c=>face(c,mode)).join('')
 const labels=(g,i,mode)=>{
   if(mode==='mahjong')return wind(g,i)+'家'+(i===g.dealer?' · 庄':'')
@@ -76,7 +53,7 @@ function melds(g,i){
   return '<div class="melds">'+g.melds[i].map(m=>'<span>'+strip(m.tiles,'mahjong')+'</span>').join('')+'</div>'
 }
 function cardsRow(arr,mode,fresh=false){
-  return '<div class="played'+(fresh?' fresh':'')+'" style="--n:'+arr.length+'">'+strip(arr,mode)+'</div>'
+  return '<div class="played'+(fresh?' fresh':'')+(arr.length>=7?' crowded':'')+'" style="--n:'+arr.length+'">'+strip(arr,mode)+'</div>'
 }
 function orderPoker(cards){
   const list=cards.slice().sort((a,b)=>a-b)
@@ -103,17 +80,43 @@ function renderWaits(list,seen,prefix){
 export function preview(mode){
   felt.hidden=mode==='flight'
   document.getElementById('board').hidden=!felt.hidden
-  document.getElementById('table').classList.toggle('cardtable',!felt.hidden)
-  if(felt.hidden)return
+  tableEl.classList.toggle('cardtable',!felt.hidden)
+  if(felt.hidden){
+    delete tableEl.dataset.mode
+    return
+  }
+  tableEl.dataset.mode=mode
   felt.className='preview '+mode
   const meta={
-    mahjong:{title:'四人麻将',sub:'吃 · 碰 · 杠 · 胡 · 听牌提示',cards:[0,1,2,30,31,32,33]},
-    poker:{title:'斗地主',sub:'三人对局 · 滑动连选 · 叫分抢地主',cards:[40,44,48,52,53]},
-    uno:{title:'UNO 纸牌',sub:'2–6 人 · 反转 · 跳过 · +2 / +4',cards:[7,45,71,98,104]}
+    mahjong:{
+      badge:'国风玉牌 · 实时直连',
+      title:'四人麻将',
+      sub:'吃 · 碰 · 杠 · 胡 · 听牌提示',
+      cards:[0,9,18,30,31,32,33]
+    },
+    poker:{
+      badge:'经典牌局 · 实时直连',
+      title:'斗地主',
+      sub:'三人对局 · 滑动连选 · 叫分抢地主',
+      cards:[41,44,51,52,53]
+    },
+    uno:{
+      badge:'派对纸牌 · 实时直连',
+      title:'UNO 纸牌',
+      sub:'2–6 人 · 反转 · 跳过 · +2 / +4',
+      cards:[7,45,71,98,104]
+    }
   }[mode]
-  felt.innerHTML='<div class="preview-art"><small>C L O U D　 H O P</small><h2>'+meta.title+'</h2><p>'+
-    meta.sub+'</p><div class="fan">'+meta.cards.map((n,i)=>
-    '<div style="--i:'+(i-(meta.cards.length-1)/2)+'">'+face(n,mode)+'</div>').join('')+'</div></div>'
+  felt.innerHTML='<div class="felt-ornament" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'+
+    '<div class="preview-art">'+
+    '<div class="preview-kicker"><span></span><small>CLOUD HOP</small><span></span></div>'+
+    '<h2>'+meta.title+'</h2>'+
+    '<p class="preview-sub">'+meta.sub+'</p>'+
+    '<div class="fan">'+meta.cards.map((n,i)=>
+      '<div style="--i:'+(i-(meta.cards.length-1)/2)+';--z:'+(i+1)+'">'+face(n,mode)+'</div>').join('')+
+    '</div>'+
+    '<div class="preview-foot">'+meta.badge+'</div>'+
+    '</div>'
 }
 
 export function drawTable(mode,g,players,me,paused,send) {
@@ -132,6 +135,9 @@ export function drawTable(mode,g,players,me,paused,send) {
   if(g.rev!==lastHintRev){hintIndex=-1;lastHintRev=g.rev}
   lastMode=mode;lastRev=g.rev;lastSession=session
 
+  tableEl.classList.add('cardtable')
+  tableEl.dataset.mode=mode
+
   // 对手区按真实牌桌视角排布：从左到右为 上家 → 对家 → 下家；观战者展示全部玩家。
   const n=players.length
   const order=spectating
@@ -142,7 +148,8 @@ export function drawTable(mode,g,players,me,paused,send) {
     const alertBadge=!end&&cnt>0&&(pk&&cnt<=2?'<b class="alert">'+(cnt===1?'报单':'报双')+'</b>':
       uno&&cnt===1?'<b class="alert uno-alert">UNO!</b>':'')
     const backCount=Math.min(6,cnt)
-    return '<div class="opponent '+(i===g.turn&&!end?'current':'')+'" data-seat="'+i+'">'+
+    const roleCls=(mj&&i===g.dealer?' is-vip':'')+(pk&&i===g.landlord?' is-vip':'')
+    return '<div class="opponent '+(i===g.turn&&!end?'current':'')+roleCls+'" data-seat="'+i+'">'+
       '<strong>'+who(i)+alertBadge+'</strong><small>'+labels(g,i,mode)+' · '+cnt+' 张</small>'+
       (mj?melds(g,i):'<div class="backs">'+'<i></i>'.repeat(backCount)+'</div>')+'</div>'
   }).join('')
@@ -161,7 +168,8 @@ export function drawTable(mode,g,players,me,paused,send) {
         const cls=latest?(isFresh?'latest fresh':'latest'):''
         return '<span class="river-tile '+cls+'">'+face(t,'mahjong')+'</span>'
       }).join('')
-      return '<div><b>'+wind(g,i)+'</b><span>'+cells+'</span></div>'
+      const isDealer=i===g.dealer
+      return '<div><b class="wind-seal'+(isDealer?' dealer':'')+'">'+wind(g,i)+'</b><span>'+cells+'</span></div>'
     }).join('')+'</div>'
     if(g.claim&&!end)center+='<div class="claim">'+who(g.claim.from)+' 打出 '+tile(g.claim.t)+'</div>'
   }else if(uno){
@@ -169,12 +177,12 @@ export function drawTable(mode,g,players,me,paused,send) {
     center='<div class="uno-status"><span class="color-pill uno-'+unoColors[g.color]+'">当前：'+unoColorNames[g.color]+'色</span>'+
       '<span class="stake">'+dirLabel+' · 余 '+g.left+' 张</span></div>'+
       '<div class="uno-pile"><div class="uno-top'+(isFresh?' fresh':'')+'">'+face(g.top,'uno')+'</div>'+
-      (active&&g.drawn==null?'<button type="button" class="uno-deck" id="unoDeck" aria-label="摸一张牌"><span>UNO</span><small>摸牌</small></button>':
-      '<div class="uno-deck idle"><span>UNO</span><small>'+g.left+'</small></div>')+'</div>'
+      (active&&g.drawn==null?'<button type="button" class="uno-deck" id="unoDeck" aria-label="摸一张牌"><span class="uno-back-badge">UNO</span><small>摸牌</small></button>':
+      '<div class="uno-deck idle"><span class="uno-back-badge">UNO</span><small>'+g.left+'</small></div>')+'</div>'
     if(end)center+='<div class="combo">'+who(g.winner)+' 获胜 · 本局 +'+g.points+' 分</div>'
   }else{
     const multiple=g.bombs?' ×'+2**g.bombs:''
-    center='<div class="kitty">底牌 '+(g.kitty.length?strip(g.kitty,'poker'):'<i></i>'.repeat(3))+
+    center='<div class="kitty"><span class="kitty-label">底牌</span>'+(g.kitty.length?strip(g.kitty,'poker'):'<i></i>'.repeat(3))+
       '<span class="stake">'+(g.bid?g.bid+' 分'+multiple:'未叫分')+'</span></div>'
     if(end)center+='<div class="combo">本局 '+g.points+' 分 · 地主'+(g.winner==='地主'?'赢':'输')+' '+2*g.points+'</div>'
     if(g.table)center+='<div class="combo">'+who(g.table.who)+' · '+g.table.hand.kind+
@@ -200,13 +208,14 @@ export function drawTable(mode,g,players,me,paused,send) {
   const headLeft=mj?'四人麻将 · 余 '+g.left+' 张':uno?'UNO · 余 '+g.left+' 张':'斗地主'
   const roleHeader=spectating
     ?'<div class="myrole">👀 观战中 · 下局自动轮换上桌</div>'
-    :'<div class="myrole" data-seat="'+me+'"><span>'+labels(g,me,mode)+' · 我的手牌</span>'+
+    :'<div class="myrole" data-seat="'+me+'"><span class="myrole-tag">'+labels(g,me,mode)+' · 我的手牌</span>'+
       (mj?melds(g,me):'')+
       (pk?'<button type="button" class="sort-btn" id="sortPoker" title="切换手牌顺序">'+(pokerDesc?'大→小':'小→大')+'</button>':'')+
       '</div>'
 
   felt.className=mode+(spectating?' spectating':'')
-  felt.innerHTML='<div class="desk-title"><span>'+headLeft+'</span><strong>'+title+'</strong></div>'+
+  felt.innerHTML='<div class="felt-ornament" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'+
+    '<div class="desk-title"><span>'+headLeft+'</span><strong>'+title+'</strong></div>'+
     '<div class="opponents">'+opponents+'</div>'+
     '<div class="center">'+center+'</div>'+
     '<div class="personal">'+roleHeader+'<div class="wait-slot"></div><div class="hand"></div><div class="controls"></div></div>'
@@ -227,12 +236,13 @@ export function drawTable(mode,g,players,me,paused,send) {
   }
 
   const hand=felt.querySelector('.hand'),controls=felt.querySelector('.controls'),waitSlot=felt.querySelector('.wait-slot')
-  function button(parent,text,fn,primary=false){
+  function button(parent,text,fn,primary=false,extraClass=''){
     const b=document.createElement('button')
     b.type='button'
     b.textContent=text
     b.onclick=fn
-    if(primary)b.className='go'
+    const cls=[primary?'go':'',extraClass].filter(Boolean).join(' ')
+    if(cls)b.className=cls
     parent.append(b)
     return b
   }
@@ -391,9 +401,10 @@ export function drawTable(mode,g,players,me,paused,send) {
 
   for(let start=0;start<keyedCards.length;start+=rowSize){
     const row=document.createElement('div')
-    row.className='handrow'+(pk&&keyedCards.length>10?' overlap':'')
+    const chunk=keyedCards.slice(start,start+rowSize)
+    row.className='handrow'+(pk&&chunk.length>=7?' overlap':'')+(uno&&chunk.length>=7?' uno-tight':'')
     hand.append(row)
-    keyedCards.slice(start,start+rowSize).forEach((item,k)=>{
+    chunk.forEach((item,k)=>{
       const n=item.n
       const b=button(row,'',()=>{
         if(b.dataset.pdrag){delete b.dataset.pdrag;return}
@@ -423,7 +434,9 @@ export function drawTable(mode,g,players,me,paused,send) {
         let text=kind
         if(kind==='吃')text+=' '+tiles.map(t=>tile(t)[0]).join('')
         else if(tiles&&!g.claim)text+=' '+tile(tiles[0])
-        button(controls,text,()=>send({type:'option',index}),['胡','自摸'].includes(kind))
+        const isWin=['胡','自摸'].includes(kind)
+        const extra=isWin?'win-go':kind==='过'?'ghost-btn':'meld-btn'
+        button(controls,text,()=>send({type:'option',index}),isWin,extra)
       })
       if(!g.claim)playBtn=button(controls,'打出',()=>{
         const picked=keyedCards.find(x=>selected.has(x.id))
@@ -445,11 +458,11 @@ export function drawTable(mode,g,players,me,paused,send) {
           })
           b.className='color-pick uno-'+c
         })
-        button(controls,'取消',()=>{pendingWild=null;selected.clear();renderControls();update()})
+        button(controls,'取消',()=>{pendingWild=null;selected.clear();renderControls();update()},false,'ghost-btn')
         return
       }
       if(g.drawn!=null){
-        button(controls,'过（保留）',()=>{selected.clear();send({type:'pass'})})
+        button(controls,'过（保留）',()=>{selected.clear();send({type:'pass'})},false,'ghost-btn')
         playBtn=button(controls,'打出摸到的牌',()=>{
           const info=unoInfo(g.drawn)
           if(info.wild){pendingWild=g.drawn;renderControls();return}
@@ -457,7 +470,7 @@ export function drawTable(mode,g,players,me,paused,send) {
           send({type:'play',card:g.drawn,color:info.color})
         },true)
       }else{
-        button(controls,'摸牌',()=>{selected.clear();send({type:'draw'})})
+        button(controls,'摸牌',()=>{selected.clear();send({type:'draw'})},false,'ghost-btn')
         playBtn=button(controls,'出牌',()=>{
           const picked=keyedCards.find(x=>selected.has(x.id))
           if(!picked)return
@@ -471,11 +484,11 @@ export function drawTable(mode,g,players,me,paused,send) {
     }
     if(g.phase==='bid'){
       for(const value of [0,1,2,3])if(!value||value>g.bid)
-        button(controls,value?value+' 分':'不叫',()=>send({type:'bid',value}),!!value)
+        button(controls,value?value+' 分':'不叫',()=>send({type:'bid',value}),!!value,value?'':'ghost-btn')
       return
     }
-    if(g.table)button(controls,'不出',()=>{selected.clear();send({type:'pass'})})
-    clearBtn=button(controls,'重选',()=>{selected.clear();hintIndex=-1;update()})
+    if(g.table)button(controls,'不出',()=>{selected.clear();send({type:'pass'})},false,'ghost-btn')
+    clearBtn=button(controls,'重选',()=>{selected.clear();hintIndex=-1;update()},false,'ghost-btn')
     const allHints=hints(g.hand,g.table?.hand)
     const hintBtn=button(controls,allHints.length?'提示':'要不起',()=>{
       hintIndex=(hintIndex+1)%allHints.length
@@ -484,7 +497,7 @@ export function drawTable(mode,g,players,me,paused,send) {
       if(allHints.length>1)hintBtn.textContent='换一组 ('+(hintIndex+1)+'/'+allHints.length+')'
       playSound('click',isMuted)
       update()
-    })
+    },false,'hint-btn')
     hintBtn.disabled=!allHints.length
     hintBtn.dataset.role='hint'
     playBtn=button(controls,'出牌',()=>{

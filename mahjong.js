@@ -1,4 +1,4 @@
-import {record,remove,shuffled,sorted} from './cards.js?v=5'
+import {record,remove,shuffled,sorted} from './cards.js?v=6'
 export const tile=t=>t<27?'一二三四五六七八九'[t%9]+'万筒条'[Math.floor(t/9)]:'东南西北中发白'[t-27]
 export const wind=(g,i)=>'东南西北'[(i-(g.dealer||0)+4)%4]
 function counts(hand){

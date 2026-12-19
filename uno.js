@@ -1,4 +1,4 @@
-import {record,remove,shuffled,sorted} from './cards.js?v=5'
+import {record,remove,shuffled,sorted} from './cards.js?v=6'
 export const colors=['red','yellow','green','blue']
 export const colorNames=['红','黄','绿','蓝']
 // 108 张标准 UNO：0-99 为四色牌（每色 25 张），100-103 为变色，104-107 为 +4。

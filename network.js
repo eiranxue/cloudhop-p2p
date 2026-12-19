@@ -1,5 +1,5 @@
 // 非 trickle ICE：每位客人发一份邀请，房主回一份应答。手动模式复用同一份密文。
-import {turn,signalServers} from './ice.js?v=5'
+import {turn,signalServers} from './ice.js?v=6'
 // 国内可达的 STUN 放在前面；TURN 中继在 ice.js 里可选配置。
 export const iceServers=[
   {urls:['stun:stun.miwifi.com:3478','stun:stun.chat.bilibili.com:3478']},

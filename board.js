@@ -1,4 +1,4 @@
-import {colors, teams, FINISH, position, choices, destination, victims, flightPath} from './game.js?v=5'
+import {colors, teams, FINISH, position, choices, destination, victims, flightPath} from './game.js?v=6'
 export const jet='<svg aria-hidden="true"><use href="#jet"/></svg>'
 const board=document.querySelector('#board')
 const quarter=[[1,6],[2,6],[3,6],[4,6],[5,6],[6,5],[6,4],[6,3],[6,2],[6,1],[6,0],[7,0],[8,0]]
@@ -13,20 +13,116 @@ function xy(el,[x,y]){
   el.style.left=(x+.5)*100/15+'%'
   el.style.top=(y+.5)*100/15+'%'
 }
-function tile(coords,c,icon='',kind=''){
+const toSvg=([x,y])=>[(x+.5)*100,(y+.5)*100]
+
+// 棋盘格精致矢量图标（零依赖内联 SVG）
+function arrowSvg(deg,double=false){
+  const body=double
+    ?'<path d="M5 7L12 12L5 17M12 7L19 12L12 17" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>'
+    :'<path d="M9 6.5L15.5 12L9 17.5" fill="none" stroke="currentColor" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/>'
+  return '<svg class="t-ico" viewBox="0 0 24 24" style="transform:rotate('+deg+'deg)" aria-hidden="true">'+body+'</svg>'
+}
+const jumpStarSvg='<svg class="t-ico star-ico" viewBox="0 0 24 24" aria-hidden="true">'+
+  '<path d="M12 2.2L14.6 9.4L21.8 12L14.6 14.6L12 21.8L9.4 14.6L2.2 12L9.4 9.4Z" fill="currentColor"/>'+
+  '<path d="M12 6.2L13.3 10.7L17.8 12L13.3 13.3L12 17.8L10.7 13.3L6.2 12L10.7 10.7Z" fill="#ffffff" opacity=".55"/>'+
+  '</svg>'
+const miniStarSvg='<svg class="t-ico hub-mini-star" viewBox="0 0 24 24" aria-hidden="true">'+
+  '<path d="M12 3.2L14.6 8.6L20.5 9.4L16.2 13.5L17.3 19.4L12 16.6L6.7 19.4L7.8 13.5L3.5 9.4L9.4 8.6Z" fill="#ffffff" opacity=".95"/>'+
+  '</svg>'
+
+// 中央胜利塔台精绘矢量枢纽
+const hubSvg='<svg class="hub-svg" viewBox="0 0 200 200" aria-hidden="true">'+
+  '<polygon points="0,0 200,0 100,100" fill="#318af1"/>'+
+  '<polygon points="200,0 200,200 100,100" fill="#10ae88"/>'+
+  '<polygon points="200,200 0,200 100,100" fill="#f6ad23"/>'+
+  '<polygon points="0,200 0,0 100,100" fill="#ef554b"/>'+
+  // 四象限柔和微光切面
+  '<polygon points="0,0 200,0 100,100" fill="#ffffff" opacity=".10"/>'+
+  '<polygon points="200,200 0,200 100,100" fill="#000000" opacity=".06"/>'+
+  // 精致象牙金对角分割线
+  '<line x1="0" y1="0" x2="200" y2="200" stroke="#ffffff" stroke-width="4" opacity=".68"/>'+
+  '<line x1="200" y1="0" x2="0" y2="200" stroke="#ffffff" stroke-width="4" opacity=".68"/>'+
+  // 中心鎏金罗盘奖章
+  '<circle cx="100" cy="100" r="56" fill="#0f2847" opacity=".16" transform="translate(0 5)"/>'+
+  '<circle cx="100" cy="100" r="55" fill="#fffdf8"/>'+
+  '<circle cx="100" cy="100" r="47.5" fill="none" stroke="#f0be4d" stroke-width="2.6" stroke-dasharray="6 4"/>'+
+  '<circle cx="100" cy="100" r="41" fill="#fff8e6"/>'+
+  // 多切面立体胜利五角金星
+  '<path d="M100 63L110.2 84.8L134 88L116.5 104.6L121 128.2L100 116.8L79 128.2L83.5 104.6L66 88L89.8 84.8Z" fill="#e58c17" transform="translate(0 3)"/>'+
+  '<path d="M100 63L110.2 84.8L134 88L116.5 104.6L121 128.2L100 116.8L79 128.2L83.5 104.6L66 88L89.8 84.8Z" fill="#ffb82b"/>'+
+  '<path d="M100 63L110.2 84.8L134 88L100 99.5Z" fill="#ffe484" opacity=".72"/>'+
+  '<path d="M100 63L89.8 84.8L66 88L100 99.5Z" fill="#ffd257" opacity=".52"/>'+
+  '<circle cx="100" cy="99.5" r="4.5" fill="#fff9e2"/>'+
+  '</svg>'
+
+// 底层云上航图（外圈跑道轨迹 + 起飞引航道 + 经纬装饰）
+function buildMapSvg(){
+  const pts=Array.from({length:52},(_,p)=>toSvg(route(p)))
+  const trackD='M '+pts.map(([x,y])=>x+' '+y).join(' L ')+' Z'
+  const spurs=[]
+  for(let i=0;i<4;i++){
+    const [x1,y1]=toSvg(rotate(1,5.42,i))
+    const [x2,y2]=toSvg(route(i*13))
+    spurs.push('<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+colors[i]+'" stroke-width="11" stroke-dasharray="10 9" stroke-linecap="round" opacity=".55"/>')
+  }
+  return '<svg class="board-map" viewBox="0 0 1500 1500" aria-hidden="true">'+
+    // 淡淡的云海航图罗盘同心线
+    '<g fill="none" stroke="#9ab5d1" opacity=".22">'+
+    '<circle cx="750" cy="750" r="265" stroke-width="2" stroke-dasharray="8 10"/>'+
+    '<circle cx="750" cy="750" r="475" stroke-width="2" stroke-dasharray="10 12"/>'+
+    '<circle cx="750" cy="750" r="675" stroke-width="2"/>'+
+    '<line x1="750" y1="40" x2="750" y2="1460" stroke-width="1.8" stroke-dasharray="6 10"/>'+
+    '<line x1="40" y1="750" x2="1460" y2="750" stroke-width="1.8" stroke-dasharray="6 10"/>'+
+    '</g>'+
+    // 外圈立体航道轨基
+    '<path d="'+trackD+'" fill="none" stroke="#d5e2f0" stroke-width="34" stroke-linejoin="round"/>'+
+    '<path d="'+trackD+'" fill="none" stroke="#ffffff" stroke-width="4" stroke-dasharray="12 12" stroke-linejoin="round" opacity=".88"/>'+
+    spurs.join('')+
+    '</svg>'
+}
+
+// 4 条精准超级航线（从各队 ✦ 大跳点穿行航图底层直通对岸 12 格落点，箭头落在弯角空隙不遮挡格子）
+function buildShortcutsSvg(){
+  const lines=[]
+  for(let i=0;i<4;i++){
+    const [x1,y1]=toSvg(route((i*13+16)%52))
+    const [x2,y2]=toSvg(route((i*13+28)%52))
+    const dx=x2-x1,dy=y2-y1,dist=Math.hypot(dx,dy)
+    const ux=dx/dist,uy=dy/dist
+    const sx=(x1+ux*36).toFixed(1),sy=(y1+uy*36).toFixed(1)
+    const ex=(x2-ux*36).toFixed(1),ey=(y2-uy*36).toFixed(1)
+    // t=0.31 恰好位于机场圆角与跑道之间的洁净三角空隙，绝不遮挡任何格子
+    const mx=(x1+dx*0.31).toFixed(1),my=(y1+dy*0.31).toFixed(1)
+    const deg=(Math.atan2(dy,dx)*180/Math.PI).toFixed(1)
+    const c=colors[i]
+    lines.push('<g class="shortcut-arc">'+
+      '<line x1="'+sx+'" y1="'+sy+'" x2="'+ex+'" y2="'+ey+'" stroke="#ffffff" stroke-width="18" stroke-linecap="round" opacity=".9"/>'+
+      '<line x1="'+sx+'" y1="'+sy+'" x2="'+ex+'" y2="'+ey+'" stroke="'+c+'" stroke-width="8.5" stroke-dasharray="15 11" stroke-linecap="round" opacity=".82"/>'+
+      '<g transform="translate('+mx+' '+my+') rotate('+deg+')">'+
+      '<circle r="21" fill="#ffffff" stroke="'+c+'" stroke-width="3.6"/>'+
+      '<path d="M-5.5 -7.5L5.5 0L-5.5 7.5" fill="none" stroke="'+c+'" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>'+
+      '</g>'+
+      '</g>')
+  }
+  return '<svg class="board-routes" viewBox="0 0 1500 1500" aria-hidden="true">'+lines.join('')+'</svg>'
+}
+
+function tile(coords,c,html='',kind=''){
   const el=document.createElement('div')
   el.className='tile '+kind
   el.style.translate='-50% -50%'
   xy(el,coords)
   el.style.setProperty('--c',colors[c])
-  el.textContent=icon
+  if(html)el.innerHTML=html
   board.append(el)
 }
-const counters=[]
-let currentState=null,currentMe=-1,marker=null
+const counters=[],airports=[]
+let currentState=null,currentMe=-1,marker=null,previewLayer=null
+
 export function previewMove(g,me,j){
   marker?.remove()
   marker=null
+  if(previewLayer)previewLayer.innerHTML=''
   if(!g||g.phase!=='play'||g.turn!==me||!g.die||j==null)return
   const from=g.planes[me]?.[j]
   if(from===undefined)return
@@ -34,22 +130,45 @@ export function previewMove(g,me,j){
   if(to<0)return
   const hit=victims(g,to).length>0
   const leap=from>=0&&to>from+g.die
+  const fromPt=pointAt(me,j,from)
+  const toPt=pointAt(me,j,to)
+  // 动态悬停航迹预览弧
+  if(previewLayer){
+    const [x1,y1]=toSvg(fromPt),[x2,y2]=toSvg(toPt)
+    const mx=(x1+x2)/2,my=(y1+y2)/2
+    const dx=x2-x1,dy=y2-y1,dist=Math.hypot(dx,dy)||1
+    const bend=Math.min(180,Math.max(46,dist*0.26))
+    const cx=(mx-dy/dist*bend).toFixed(1),cy=(my+dx/dist*bend).toFixed(1)
+    const stroke=hit?'#dc2626':leap?'#f59e0b':colors[me]
+    previewLayer.innerHTML=
+      '<path d="M '+x1+' '+y1+' Q '+cx+' '+cy+' '+x2+' '+y2+'" fill="none" stroke="#ffffff" stroke-width="14" stroke-linecap="round" opacity=".82"/>'+
+      '<path class="preview-dash" d="M '+x1+' '+y1+' Q '+cx+' '+cy+' '+x2+' '+y2+'" fill="none" stroke="'+stroke+'" stroke-width="7.5" stroke-dasharray="16 12" stroke-linecap="round"/>'
+  }
   marker=document.createElement('span')
   marker.className='target'+(hit?' hit':leap?' leap':'')
   marker.style.setProperty('--c',colors[me])
   marker.textContent=hit?'✕':to===FINISH?'★':leap?'✦':''
-  xy(marker,pointAt(me,j,to))
+  xy(marker,toPt)
   board.append(marker)
 }
+
 export function initBoard(move) {
-  board.innerHTML='<div class="hub"><span>★</span></div>'
+  counters.length=0
+  airports.length=0
+  board.innerHTML=buildMapSvg()+buildShortcutsSvg()+
+    '<svg class="board-preview" viewBox="0 0 1500 1500" aria-hidden="true"></svg>'+
+    '<div class="hub">'+hubSvg+'</div>'
+  previewLayer=board.querySelector('.board-preview')
+
   for(let i=0;i<4;i++){
     const base=document.createElement('div')
     base.className='airport'
+    base.dataset.team=String(i)
     base.style.setProperty('--c',colors[i])
     base.style.left=[.7,60.9,60.9,.7][i]+'%'
     base.style.top=[.7,.7,60.9,60.9][i]+'%'
     board.append(base)
+    airports.push(base)
     for(let j=0;j<4;j++){
       const pad=document.createElement('div')
       pad.className='pad'
@@ -67,17 +186,31 @@ export function initBoard(move) {
       counters.push(b)
       board.append(b)
     }
-    for(let j=0;j<6;j++)tile(rotate(1+j,7,i),i,j===5?'★':j===0?['→','↓','←','↑'][i]:'','lane')
+    const laneDeg=[0,90,180,270][i]
+    for(let j=0;j<6;j++){
+      const isFinish=j===5
+      const icon=isFinish?miniStarSvg:arrowSvg(laneDeg,j===0)
+      tile(rotate(1+j,7,i),i,icon,isFinish?'lane finish-cell':'lane')
+    }
   }
+  const jumpTargets=new Set([28,41,2,15])
   for(let p=0;p<52;p++) {
     const start=p%13===0
-    tile(route(p),p%4,start?['→','↓','←','↑'][p/13]:p%13===3?'✦':'',start?'start':'')
+    const isJump=p%13===3
+    const startDeg=[0,90,180,270][Math.floor(p/13)]
+    const html=start?arrowSvg(startDeg,true):isJump?jumpStarSvg:''
+    const kind=start?'start':isJump?'jump':jumpTargets.has(p)?'jump-dest':''
+    tile(route(p),p%4,html,kind)
   }
   drawBoard(null,-1)
 }
+
 export function drawBoard(g,me) {
   currentState=g;currentMe=me
   previewMove(null,-1,null)
+  airports.forEach((base,i)=>{
+    base.classList.toggle('active-turn',!!g&&g.phase==='play'&&g.turn===i)
+  })
   const legal=g?.turn===me ? choices(g) : []
   const groups=new Map()
   counters.forEach((b,k)=>{
