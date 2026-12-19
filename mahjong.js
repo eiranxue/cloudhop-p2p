@@ -1,4 +1,4 @@
-import {record,remove,shuffled,sorted} from './cards.js?v=4'
+import {record,remove,shuffled,sorted} from './cards.js?v=5'
 export const tile=t=>t<27?'一二三四五六七八九'[t%9]+'万筒条'[Math.floor(t/9)]:'东南西北中发白'[t-27]
 export const wind=(g,i)=>'东南西北'[(i-(g.dealer||0)+4)%4]
 function counts(hand){
@@ -31,9 +31,28 @@ export function wins(hand) {
     return sets(copy)
   })
 }
+// 计算当前 1/4/7/10/13 张手牌的听牌列表。
+export function waits(hand){
+  if(hand.length%3!==1)return []
+  const a=counts(hand),out=[]
+  for(let t=0;t<34;t++){
+    if(a[t]>=4)continue
+    if(wins([...hand,t]))out.push(t)
+  }
+  return out
+}
+// 计算打出指定牌后的听牌列表。
+export function waitsAfter(hand,discardTile){
+  const idx=hand.indexOf(discardTile)
+  if(idx<0)return []
+  const next=hand.slice()
+  next.splice(idx,1)
+  return waits(next)
+}
 export function create(players,dealer=0){
   const wall=shuffled(136).map(n=>n>>2)
   const g={players,wall,phase:'play',rev:0,turn:dealer,dealer,winner:-1,from:-1,
+    lastDiscard:null,winTile:null,
     log:[players[dealer].name+' 坐庄，先出牌。'],
     hands:players.map(()=>sorted(wall.splice(0,13))),melds:players.map(()=>[]),
     discards:players.map(()=>[]),options:[],queue:[],claim:null}
@@ -99,6 +118,7 @@ export function act(g,i,a){
     remove(h,[a.tile])
     g.drawn=null
     g.discards[i].push(a.tile)
+    g.lastDiscard={from:i,tile:a.tile}
     reactions(g,i,a.tile)
     return record(g,name+' 打出 '+tile(a.tile)+(g.phase==='draw'?'，牌墙已空，流局':''))
   }
@@ -116,7 +136,8 @@ export function act(g,i,a){
     g.phase='won'
     g.winner=i
     g.from=g.claim?g.claim.from:-1
-    return record(g,name+' '+kind+' '+tile(g.claim?.t??g.drawn)+'，获胜！')
+    g.winTile=g.claim?g.claim.t:g.drawn
+    return record(g,name+' '+kind+' '+tile(g.winTile)+'，获胜！')
   }
   remove(h,tiles)
   if(kind==='补杠'){
@@ -125,7 +146,10 @@ export function act(g,i,a){
     meld.tiles.push(tiles[0])
   }else{
     const all=tiles.slice()
-    if(g.claim)all.push(g.discards[g.claim.from].pop())
+    if(g.claim){
+      all.push(g.discards[g.claim.from].pop())
+      g.lastDiscard=null
+    }
     g.melds[i].push({kind,tiles:sorted(all)})
   }
   const t=g.claim?.t??tiles[0]
@@ -150,15 +174,16 @@ function group(a,honor){
   const key=(honor?'h':'s')+a.join('')
   if(memo.has(key))return memo.get(key)
   const out=[]
-  const go=(i,m,t,p)=>{
-    while(i<a.length&&!a[i])i++
+  const go=(i,m,t,p,st=0)=>{
+    while(i<a.length&&!a[i]){i++;st=0}
     if(i>=a.length){out.push([m,t,p]);return}
-    if(a[i]>=3){a[i]-=3;go(i,m+1,t,p);a[i]+=3}
-    if(!honor&&i<7&&a[i+1]&&a[i+2]){a[i]--;a[i+1]--;a[i+2]--;go(i,m+1,t,p);a[i]++;a[i+1]++;a[i+2]++}
-    if(a[i]>=2){a[i]-=2;if(!p)go(i,m,t,1);go(i,m,t+1,p);a[i]+=2}
-    if(!honor&&i<8&&a[i+1]){a[i]--;a[i+1]--;go(i,m,t+1,p);a[i]++;a[i+1]++}
-    if(!honor&&i<7&&a[i+2]){a[i]--;a[i+2]--;go(i,m,t+1,p);a[i]++;a[i+2]++}
-    a[i]--;go(i,m,t,p);a[i]++
+    if(st<=0&&a[i]>=3){a[i]-=3;go(i,m+1,t,p,0);a[i]+=3}
+    if(st<=1&&!honor&&i<7&&a[i+1]&&a[i+2]){a[i]--;a[i+1]--;a[i+2]--;go(i,m+1,t,p,1);a[i]++;a[i+1]++;a[i+2]++}
+    if(st<=2&&!p&&a[i]>=2){a[i]-=2;go(i,m,t,1,2);a[i]+=2}
+    if(st<=3&&a[i]>=2){a[i]-=2;go(i,m,t+1,p,3);a[i]+=2}
+    if(st<=4&&!honor&&i<8&&a[i+1]){a[i]--;a[i+1]--;go(i,m,t+1,p,4);a[i]++;a[i+1]++}
+    if(st<=5&&!honor&&i<7&&a[i+2]){a[i]--;a[i+2]--;go(i,m,t+1,p,5);a[i]++;a[i+2]++}
+    go(i+1,m,t,p,0)
   }
   go(0,0,0,0)
   const list=pareto(out)
@@ -181,9 +206,10 @@ export function shanten(hand,melds=0){
     const total=Math.min(4,m+melds)
     best=Math.min(best,8-2*total-Math.min(t,4-total)-p)
   }
+  // 与 wins() 规则保持一致：门清七对允许四张相同作两对。
   if(!melds){
-    const pairs=a.filter(n=>n>=2).length,kinds=a.filter(n=>n).length
-    best=Math.min(best,6-pairs+Math.max(0,7-kinds))
+    const pairs=a.reduce((s,n)=>s+(n>>1),0)
+    best=Math.min(best,6-pairs)
   }
   return best
 }

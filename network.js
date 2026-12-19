@@ -1,5 +1,5 @@
 // 非 trickle ICE：每位客人发一份邀请，房主回一份应答。手动模式复用同一份密文。
-import {turn} from './ice.js?v=4'
+import {turn,signalServers} from './ice.js?v=5'
 // 国内可达的 STUN 放在前面；TURN 中继在 ice.js 里可选配置。
 export const iceServers=[
   {urls:['stun:stun.miwifi.com:3478','stun:stun.chat.bilibili.com:3478']},
@@ -15,6 +15,27 @@ const utf = new TextEncoder()
 const sleep = ms => new Promise(r=>setTimeout(r,ms))
 const hash = s => crypto.subtle.digest('SHA-256',utf.encode(s))
 const base64 = arr => btoa(String.fromCharCode(...arr))
+// 精简多虚拟网卡/mDNS 产生的冗余 ICE 候选，防止密文超过公共信令单条大小上限。
+export function compactSdp(sdp){
+  const lines=sdp.split('\r\n')
+  const kept=[],seen=new Set()
+  let hostCount=0
+  const hasPublic=lines.some(l=>l.startsWith('a=candidate:')&&/\styp\s+(srflx|relay)\b/.test(l))
+  for(const line of lines){
+    if(!line.startsWith('a=candidate:')){kept.push(line);continue}
+    const parts=line.split(/\s+/)
+    const addr=parts[4]||'',port=parts[5]||'',typ=parts[7]||''
+    const key=addr+':'+port+':'+typ
+    if(seen.has(key))continue
+    if(hasPublic&&addr.endsWith('.local'))continue
+    if(typ==='host'){
+      if(++hostCount>6)continue
+    }
+    seen.add(key)
+    kept.push(line)
+  }
+  return kept.join('\r\n')
+}
 // Read only the selected route. Never put candidate addresses in the UI or game state.
 function family(candidate) {
   const address=candidate?.address||candidate?.ip||candidate?.candidate?.split(/\s+/)[4]||''
@@ -79,7 +100,12 @@ export class Room {
     this.pending=new Map()
     this.links=new Set()
     this.accepting=true
+    this.serverIndex=0
     this.init=this.keys()
+  }
+  serverBase(){
+    const list=signalServers?.length?signalServers:['https://ntfy.sh']
+    return list[this.serverIndex%list.length].replace(/\/$/,'')
   }
   async keys() {
     this.topic='cloudhop-v1-'+Array.from(new Uint8Array(await hash('topic/'+this.code)),n=>n.toString(16).padStart(2,'0')).join('').slice(0,40)
@@ -108,7 +134,8 @@ export class Room {
   async listen() {
     await this.init
     if (!this.accepting || this.socket) return
-    const ws=this.socket=new WebSocket('wss://ntfy.sh/'+this.topic+'/ws')
+    const wsUrl=this.serverBase().replace(/^http/i,'ws')+'/'+this.topic+'/ws'
+    const ws=this.socket=new WebSocket(wsUrl)
     this.ui.status('正在接通信令…')
     ws.onmessage=event=>{
       if (!this.accepting || this.socket!==ws) return
@@ -125,22 +152,26 @@ export class Room {
     ws.onclose=()=>{
       if (!this.accepting || this.socket!==ws) return
       this.socket=null
+      if(signalServers?.length>1)this.serverIndex++
       this.ui.status('信令暂时不可用，可手动交换连接码')
       this.retry=setTimeout(()=>this.listen(),6500)
     }
   }
   async send(s) {
     if (!this.socket || this.socket.readyState!==1 || !this.accepting) return
+    if(s.length>4000){
+      this.ui.status('连接码偏长（网卡候选较多），请展开“手动交换连接码”')
+      return
+    }
     try {
-      if(s.length>4000) throw Error()
-      const r=await fetch('https://ntfy.sh/'+this.topic+'?cache=no&firebase=no',{
+      const r=await fetch(this.serverBase()+'/'+this.topic+'?cache=no&firebase=no',{
         method:'POST',body:s,credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(9000)})
       if(!r.ok) throw Error()
     } catch {
       if(this.accepting) this.ui.status('信令发送失败，请试试手动连接')
     }
   }
-  // Guest initiates a data-only connection. No TURN configuration, no media permission.
+  // Guest initiates a data-only connection. No media permission.
   make(id) {
     const pc=new RTCPeerConnection({iceServers})
     const link={pc,id,close:()=>{
@@ -158,10 +189,11 @@ export class Room {
     link.limit=setTimeout(()=>link.close(),300000)
     pc.onconnectionstatechange=()=>{
       if(!link.closed)link.refresh?.()
+      if(pc.connectionState==='connected') clearTimeout(link.grace)
       if(pc.connectionState==='failed') link.close()
       if(pc.connectionState==='disconnected') {
         clearTimeout(link.grace)
-        link.grace=setTimeout(()=>{if(pc.connectionState==='disconnected') link.close()},10000)
+        link.grace=setTimeout(()=>{if(pc.connectionState==='disconnected') link.close()},12000)
       }
     }
     const attach=dc=>{
@@ -182,7 +214,7 @@ export class Room {
         if(!link.closed)monitor(link,()=>this.ui.metrics?.())
       }
       dc.onmessage=e=>{
-        if(!this.links.has(link) || typeof e.data!=='string' || e.data.length>16000) return
+        if(!this.links.has(link) || typeof e.data!=='string' || e.data.length>24000) return
         let obj
         try {obj=JSON.parse(e.data)} catch {return}
         if(obj?.type==='ping' && Number.isSafeInteger(obj.n))return link.send({type:'pong',n:obj.n})
@@ -203,7 +235,7 @@ export class Room {
     if(pc.iceGatheringState!=='complete') await Promise.race([complete,sleep(turn.length?6500:4200)])
     if(link.closed) return
     const {type,sdp}=pc.localDescription
-    link.signal=await this.seal({type,sdp,id,time:Date.now()})
+    link.signal=await this.seal({type,sdp:compactSdp(sdp),id,time:Date.now()})
     if(this.accepting && !link.closed) this.ui.code(link.signal)
     return link.signal
   }
@@ -235,7 +267,7 @@ export class Room {
     }
     let link=this.pending.get(id)
     if(this.host) {
-      if(this.links.size>=5 || this.pending.size>=10) throw Error('连接请求过多')
+      if(this.links.size>=7 || this.pending.size>=12) throw Error('连接请求过多')
       if([...this.links].some(l=>l.id===id)) return
       if(!link) {
         link=this.make(id)

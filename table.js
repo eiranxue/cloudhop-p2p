@@ -1,73 +1,232 @@
-import {ranks,rank,hint,pattern,beats} from './poker.js?v=4'
-import {tile,wind} from './mahjong.js?v=4'
+import {ranks,rank,hints,pattern,beats} from './poker.js?v=5'
+import {tile,wind,waits,waitsAfter} from './mahjong.js?v=5'
+import {colors as unoColors,colorNames as unoColorNames,cardInfo as unoInfo,playable as unoPlayable} from './uno.js?v=5'
+import {playSound} from './sound.js?v=5'
 
 const felt=document.getElementById('felt')
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-function face(n,mj){
-  if(mj){
+
+let pokerDesc=true
+try{if(localStorage.pokerSort==='asc')pokerDesc=false}catch{}
+let selected=new Set()
+let lastMode='',lastRev=-1,lastSession=''
+let hintIndex=-1,lastHintRev=-1
+let pendingWild=null
+let isMuted=false
+const bubbles=new Map()
+
+export function setTableMuted(v){isMuted=!!v}
+export function resetTableSelection(){
+  selected.clear()
+  pendingWild=null
+  hintIndex=-1
+}
+export function showTableBubble(seatIndex,text){
+  const prev=bubbles.get(seatIndex)
+  if(prev)clearTimeout(prev.timer)
+  const entry={text,timer:setTimeout(()=>{bubbles.delete(seatIndex);paintBubbles()},3200)}
+  bubbles.set(seatIndex,entry)
+  paintBubbles()
+}
+function paintBubbles(){
+  for(const el of felt.querySelectorAll('.table-bubble'))el.remove()
+  for(const [seat,entry] of bubbles){
+    const host=felt.querySelector('[data-seat="'+seat+'"]')
+    if(!host)continue
+    const b=document.createElement('span')
+    b.className='table-bubble'
+    b.textContent=entry.text
+    host.append(b)
+  }
+}
+
+function mjSuitClass(n){
+  if(n<9)return 'suit0'
+  if(n<18)return 'suit1'
+  if(n<27)return 'suit2'
+  if(n===31)return 'suit-zhong'
+  if(n===32)return 'suit-fa'
+  if(n===33)return 'suit-bai'
+  return 'suit-wind'
+}
+function face(n,mode){
+  if(mode==='mahjong'){
     const label=tile(n)
-    return '<span class="face suit'+Math.floor(n/9)+'">'+label[0]+(label[1]?'<em>'+label[1]+'</em>':'')+'</span>'
+    const cls=mjSuitClass(n)
+    if(n===33)return '<span class="face '+cls+'"><span class="bai-box">白</span></span>'
+    return '<span class="face '+cls+'">'+label[0]+(label[1]?'<em>'+label[1]+'</em>':'')+'</span>'
+  }
+  if(mode==='uno'){
+    const info=unoInfo(n)
+    const cls=info.wild?'uno-wild':'uno-'+unoColors[info.color]
+    return '<span class="face uno-card '+cls+'"><i class="corner">'+info.short+'</i><b class="oval">'+info.short+'</b></span>'
   }
   const symbol='♠♥♣♦'[n%4]
   const red=n>=52?n===53:n%2
   const label=n>=52?'<span class="joker">'+ranks[rank(n)]+'</span>':ranks[rank(n)]
   return '<span class="face '+(red?'red':'')+'">'+label+'<em>'+(n>=52?'★':symbol)+'</em></span>'
 }
-const strip=(cards,mj)=>cards.map(c=>face(c,mj)).join('')
-const labels=(g,i,mj)=>mj?wind(g,i)+'家'+(i===g.dealer?' · 庄':''):g.landlord===-1?'待叫分':g.landlord===i?'地主':'农民'
+const strip=(cards,mode)=>cards.map(c=>face(c,mode)).join('')
+const labels=(g,i,mode)=>{
+  if(mode==='mahjong')return wind(g,i)+'家'+(i===g.dealer?' · 庄':'')
+  if(mode==='uno')return g.counts[i]===1&&g.phase==='play'?'UNO!':'玩家 '+(i+1)
+  return g.landlord===-1?'待叫分':g.landlord===i?'地主':'农民'
+}
 function melds(g,i){
-  return '<div class="melds">'+g.melds[i].map(m=>'<span>'+strip(m.tiles,true)+'</span>').join('')+'</div>'
+  return '<div class="melds">'+g.melds[i].map(m=>'<span>'+strip(m.tiles,'mahjong')+'</span>').join('')+'</div>'
 }
-function cardsRow(arr,mj){
-  return '<div class="played" style="--n:'+arr.length+'">'+strip(arr,mj)+'</div>'
+function cardsRow(arr,mode,fresh=false){
+  return '<div class="played'+(fresh?' fresh':'')+'" style="--n:'+arr.length+'">'+strip(arr,mode)+'</div>'
 }
+function orderPoker(cards){
+  const list=cards.slice().sort((a,b)=>a-b)
+  return pokerDesc?list.reverse():list
+}
+// 统计当前牌桌上所有已公开的麻将牌张数，用来估算听牌剩余枚数。
+function visibleMahjongCounts(g){
+  const seen=Array(34).fill(0)
+  for(const t of g.hand||[])seen[t]++
+  for(const list of g.discards||[])for(const t of list)seen[t]++
+  for(const list of g.melds||[])for(const m of list)for(const t of m.tiles)seen[t]++
+  return seen
+}
+function renderWaits(list,seen,prefix){
+  if(!list.length)return ''
+  const items=list.slice(0,8).map(t=>{
+    const left=Math.max(0,4-seen[t])
+    return '<span>'+tile(t)+'<small>剩'+left+'</small></span>'
+  }).join('')
+  const more=list.length>8?'<em>等'+list.length+'种</em>':''
+  return '<div class="wait-hint"><b>'+prefix+'</b>'+items+more+'</div>'
+}
+
 export function preview(mode){
-  const mj=mode==='mahjong'
   felt.hidden=mode==='flight'
   document.getElementById('board').hidden=!felt.hidden
   document.getElementById('table').classList.toggle('cardtable',!felt.hidden)
   if(felt.hidden)return
   felt.className='preview '+mode
-  const cards=mj?[0,1,2,30,31,32,33]:[40,44,48,52,53]
-  felt.innerHTML='<div class="preview-art"><small>C L O U D　 H O P</small><h2>'+(mj?'四人麻将':'斗地主')+'</h2><p>'+
-    (mj?'吃 · 碰 · 杠 · 胡':'三人对局 · 叫分抢地主')+'</p><div class="fan">'+cards.map((n,i)=>
-    '<div style="--i:'+(i-(cards.length-1)/2)+'">'+face(n,mj)+'</div>').join('')+'</div></div>'
+  const meta={
+    mahjong:{title:'四人麻将',sub:'吃 · 碰 · 杠 · 胡 · 听牌提示',cards:[0,1,2,30,31,32,33]},
+    poker:{title:'斗地主',sub:'三人对局 · 滑动连选 · 叫分抢地主',cards:[40,44,48,52,53]},
+    uno:{title:'UNO 纸牌',sub:'2–6 人 · 反转 · 跳过 · +2 / +4',cards:[7,45,71,98,104]}
+  }[mode]
+  felt.innerHTML='<div class="preview-art"><small>C L O U D　 H O P</small><h2>'+meta.title+'</h2><p>'+
+    meta.sub+'</p><div class="fan">'+meta.cards.map((n,i)=>
+    '<div style="--i:'+(i-(meta.cards.length-1)/2)+'">'+face(n,mode)+'</div>').join('')+'</div></div>'
 }
 
 export function drawTable(mode,g,players,me,paused,send) {
-  const mj=mode==='mahjong',end=['won','draw'].includes(g.phase)
-  const active=!paused&&!end&&g.turn===me
-  const who=i=>i===me?'你':esc(players[i].name)
-  const opponents=players.map((_,k)=>{
-    const i=(me+k)%players.length
-    if(i===me)return ''
-    return '<div class="opponent '+(i===g.turn?'current':'')+'"><strong>'+who(i)+'</strong><small>'+
-      labels(g,i,mj)+' · '+g.counts[i]+' 张</small>'+(mj?melds(g,i):'<div class="backs">'+
-      '<i></i>'.repeat(Math.min(6,g.counts[i]))+'</div>')+'</div>'
+  const mj=mode==='mahjong',uno=mode==='uno',pk=mode==='poker'
+  const end=['won','draw'].includes(g.phase)
+  const spectating=me<0
+  const active=!spectating&&!paused&&!end&&g.turn===me
+  const who=i=>i===me?'你':esc(players[i]?.name||'玩家'+(i+1))
+  const session=mode+':'+players.length+':'+(g.dealer??g.first??0)
+  const isFresh=mode===lastMode&&g.rev!==lastRev
+  if(mode!==lastMode||session!==lastSession||g.rev===0||end){
+    selected.clear()
+    pendingWild=null
+    hintIndex=-1
+  }
+  if(g.rev!==lastHintRev){hintIndex=-1;lastHintRev=g.rev}
+  lastMode=mode;lastRev=g.rev;lastSession=session
+
+  // 对手区按真实牌桌视角排布：从左到右为 上家 → 对家 → 下家；观战者展示全部玩家。
+  const n=players.length
+  const order=spectating
+    ?Array.from({length:n},(_,i)=>i)
+    :Array.from({length:n-1},(_,k)=>(me-1-k+n*2)%n)
+  const opponents=order.map(i=>{
+    const cnt=g.counts[i]
+    const alertBadge=!end&&cnt>0&&(pk&&cnt<=2?'<b class="alert">'+(cnt===1?'报单':'报双')+'</b>':
+      uno&&cnt===1?'<b class="alert uno-alert">UNO!</b>':'')
+    const backCount=Math.min(6,cnt)
+    return '<div class="opponent '+(i===g.turn&&!end?'current':'')+'" data-seat="'+i+'">'+
+      '<strong>'+who(i)+alertBadge+'</strong><small>'+labels(g,i,mode)+' · '+cnt+' 张</small>'+
+      (mj?melds(g,i):'<div class="backs">'+'<i></i>'.repeat(backCount)+'</div>')+'</div>'
   }).join('')
-  const title=paused?'对局暂停':g.phase==='draw'?'流局':end?(mj?who(g.winner)+(g.from<0?' 自摸':' 胡牌'):g.winner+(g.spring?(g.winner==='地主'?' 春天':' 反春'):''))+'获胜！':
-    who(g.turn)+(g.phase==='bid'?'叫分':g.claim?'选择操作':'出牌')
-  let center
+
+  const title=paused?'对局暂停':g.phase==='draw'?'流局':end?(
+    mj?who(g.winner)+(g.from<0?' 自摸':' 胡牌'):
+    uno?who(g.winner)+' 清空手牌':
+    g.winner+(g.spring?(g.winner==='地主'?' 春天':' 反春'):'')
+  )+'获胜！':who(g.turn)+(g.phase==='bid'?'叫分':g.claim?'选择操作':'出牌')
+
+  let center=''
   if(mj){
-    center='<div class="river">'+g.discards.map((a,i)=>'<div><b>'+wind(g,i)+'</b><span>'+
-      strip(a,true)+'</span></div>').join('')+'</div>'
-    if(g.claim)center+='<div class="claim">'+who(g.claim.from)+' 打出 '+tile(g.claim.t)+'</div>'
+    center='<div class="river">'+g.discards.map((a,i)=>{
+      const cells=a.map((t,idx)=>{
+        const latest=g.lastDiscard&&g.lastDiscard.from===i&&idx===a.length-1
+        const cls=latest?(isFresh?'latest fresh':'latest'):''
+        return '<span class="river-tile '+cls+'">'+face(t,'mahjong')+'</span>'
+      }).join('')
+      return '<div><b>'+wind(g,i)+'</b><span>'+cells+'</span></div>'
+    }).join('')+'</div>'
+    if(g.claim&&!end)center+='<div class="claim">'+who(g.claim.from)+' 打出 '+tile(g.claim.t)+'</div>'
+  }else if(uno){
+    const dirLabel=g.dir>0?'顺时针 ↻':'逆时针 ↺'
+    center='<div class="uno-status"><span class="color-pill uno-'+unoColors[g.color]+'">当前：'+unoColorNames[g.color]+'色</span>'+
+      '<span class="stake">'+dirLabel+' · 余 '+g.left+' 张</span></div>'+
+      '<div class="uno-pile"><div class="uno-top'+(isFresh?' fresh':'')+'">'+face(g.top,'uno')+'</div>'+
+      (active&&g.drawn==null?'<button type="button" class="uno-deck" id="unoDeck" aria-label="摸一张牌"><span>UNO</span><small>摸牌</small></button>':
+      '<div class="uno-deck idle"><span>UNO</span><small>'+g.left+'</small></div>')+'</div>'
+    if(end)center+='<div class="combo">'+who(g.winner)+' 获胜 · 本局 +'+g.points+' 分</div>'
   }else{
     const multiple=g.bombs?' ×'+2**g.bombs:''
-    center='<div class="kitty">底牌 '+(g.kitty.length?strip(g.kitty,false):'<i></i>'.repeat(3))+
+    center='<div class="kitty">底牌 '+(g.kitty.length?strip(g.kitty,'poker'):'<i></i>'.repeat(3))+
       '<span class="stake">'+(g.bid?g.bid+' 分'+multiple:'未叫分')+'</span></div>'
     if(end)center+='<div class="combo">本局 '+g.points+' 分 · 地主'+(g.winner==='地主'?'赢':'输')+' '+2*g.points+'</div>'
     if(g.table)center+='<div class="combo">'+who(g.table.who)+' · '+g.table.hand.kind+
-      (g.passes?'　下家不出':'')+'</div>'+cardsRow(g.table.cards,false)
+      (g.passes?'　下家不出':'')+'</div>'+cardsRow(g.table.cards,'poker',isFresh)
     else center+='<div class="watermark">'+(g.phase==='bid'?'叫分定地主':'自由出牌')+'</div>'
   }
-  felt.className=mode
-  felt.innerHTML='<div class="desk-title"><span>'+(mj?'四人麻将 · 余 '+g.left+' 张':'斗地主')+
-    '</span><strong>'+title+'</strong></div><div class="opponents">'+opponents+'</div>'+
-    '<div class="center">'+center+'</div><div class="personal"><div class="myrole">'+
-    labels(g,me,mj)+' · 我的手牌'+(mj?melds(g,me):'')+'</div><div class="hand"></div>'+
-    '<div class="controls"></div></div>'
-  const hand=felt.querySelector('.hand'),controls=felt.querySelector('.controls')
+
+  // 对局结束时亮出各家剩余手牌 / 胡牌牌型以便复盘。
+  if(end&&Array.isArray(g.reveal)){
+    const rows=g.reveal.map((cards,i)=>{
+      if(i===me&&!mj)return ''
+      const list=pk?orderPoker(cards):cards.slice()
+      const badge=mj&&i===g.winner?' 🏆':uno&&i===g.winner?' 🏆':''
+      const winExtra=mj&&i===g.winner&&g.from>=0&&g.winTile!=null?[g.winTile]:[]
+      const body=list.length||winExtra.length
+        ?strip(list,mode)+(winExtra.length?'<span class="win-extra">'+face(winExtra[0],'mahjong')+'</span>':'')
+        :'<em class="empty-hand">已出完 🏆</em>'
+      return '<div class="reveal-row"><b>'+who(i)+badge+'</b><div class="reveal-cards">'+body+'</div></div>'
+    }).filter(Boolean).join('')
+    if(rows)center+='<div class="reveal-box"><div class="reveal-title">摊牌复盘</div>'+rows+'</div>'
+  }
+
+  const headLeft=mj?'四人麻将 · 余 '+g.left+' 张':uno?'UNO · 余 '+g.left+' 张':'斗地主'
+  const roleHeader=spectating
+    ?'<div class="myrole">👀 观战中 · 下局自动轮换上桌</div>'
+    :'<div class="myrole" data-seat="'+me+'"><span>'+labels(g,me,mode)+' · 我的手牌</span>'+
+      (mj?melds(g,me):'')+
+      (pk?'<button type="button" class="sort-btn" id="sortPoker" title="切换手牌顺序">'+(pokerDesc?'大→小':'小→大')+'</button>':'')+
+      '</div>'
+
+  felt.className=mode+(spectating?' spectating':'')
+  felt.innerHTML='<div class="desk-title"><span>'+headLeft+'</span><strong>'+title+'</strong></div>'+
+    '<div class="opponents">'+opponents+'</div>'+
+    '<div class="center">'+center+'</div>'+
+    '<div class="personal">'+roleHeader+'<div class="wait-slot"></div><div class="hand"></div><div class="controls"></div></div>'
+
+  paintBubbles()
+
+  if(pk){
+    const sortBtn=felt.querySelector('#sortPoker')
+    if(sortBtn)sortBtn.onclick=()=>{
+      pokerDesc=!pokerDesc
+      try{localStorage.pokerSort=pokerDesc?'desc':'asc'}catch{}
+      drawTable(mode,g,players,me,paused,send)
+    }
+  }
+  if(uno){
+    const deckBtn=felt.querySelector('#unoDeck')
+    if(deckBtn)deckBtn.onclick=()=>send({type:'draw'})
+  }
+
+  const hand=felt.querySelector('.hand'),controls=felt.querySelector('.controls'),waitSlot=felt.querySelector('.wait-slot')
   function button(parent,text,fn,primary=false){
     const b=document.createElement('button')
     b.type='button'
@@ -77,64 +236,264 @@ export function drawTable(mode,g,players,me,paused,send) {
     parent.append(b)
     return b
   }
-  const selected=new Set()
-  let play,clear
-  function update(){
-    const cards=[...selected]
-    for(const b of hand.querySelectorAll('button'))b.setAttribute('aria-pressed',String(selected.has(+b.dataset.id)))
-    if(clear)clear.disabled=!cards.length
-    if(!play)return
-    if(mj){play.disabled=!cards.length;return}
-    const p=pattern(cards)
-    play.disabled=!beats(p,g.table?.hand)
-    play.textContent=cards.length?(p?play.disabled?'压不过':'出'+p.kind:'牌型不符'):'出牌'
-  }
-  const cards=g.hand.slice()
-  if(mj&&g.drawn!=null)cards.push(...cards.splice(cards.indexOf(g.drawn),1))
-  const rowSize=mj?7:10
-  for(let start=0;start<cards.length;start+=rowSize){
-    const row=document.createElement('div')
-    row.className='handrow'
-    hand.append(row)
-    cards.slice(start,start+rowSize).forEach((n,k)=>{
-      const id=mj?start+k:n
-      const b=button(row,'',()=>{
-        if(selected.has(id))selected.delete(id)
-        else {if(mj)selected.clear();selected.add(id)}
-        update()
-      })
-      b.disabled=!active||!!g.claim||g.phase==='bid'
-      b.dataset.id=id
-      b.innerHTML=face(n,mj)
-      if(mj&&g.drawn!=null&&start+k===cards.length-1)b.classList.add('drawn')
-      b.setAttribute('aria-label',mj?tile(n):n>=52?ranks[rank(n)]:'黑红梅方'[n%4]+ranks[rank(n)])
-    })
-  }
-  if(!active){
-    controls.textContent=paused||end?title:'等待'+title
+
+  if(spectating){
+    controls.textContent=paused||end?title:'观战中 · 等待'+title
     return
   }
-  if(mj){
-    g.options.forEach(({kind,tiles},index)=>{
-      let text=kind
-      if(kind==='吃')text+=' '+tiles.map(t=>tile(t)[0]).join('')
-      else if(tiles&&!g.claim)text+=' '+tile(tiles[0])
-      button(controls,text,()=>send({type:'option',index}),['胡','自摸'].includes(kind))
-    })
-    if(!g.claim)play=button(controls,'打出',()=>send({type:'discard',tile:cards[[...selected][0]]}),true)
-  }else if(g.phase==='bid'){
-    for(const value of [0,1,2,3])if(!value||value>g.bid)
-      button(controls,value?value+' 分':'不叫',()=>send({type:'bid',value}),!!value)
-  }else{
-    if(g.table)button(controls,'不出',()=>send({type:'pass'}))
-    clear=button(controls,'重选',()=>{selected.clear();update()})
-    const suggestion=hint(g.hand,g.table?.hand)
-    button(controls,suggestion.length?'提示':'要不起',()=>{
-      selected.clear()
-      suggestion.forEach(c=>selected.add(c))
-      update()
-    }).disabled=!suggestion.length
-    play=button(controls,'出牌',()=>send({type:'play',cards:[...selected]}),true)
+
+  // 整理我的手牌并清理已经打出的旧选中项。
+  let cards=g.hand.slice()
+  if(pk)cards=orderPoker(cards)
+  if(mj&&g.drawn!=null){
+    const idx=cards.indexOf(g.drawn)
+    if(idx>=0)cards.push(...cards.splice(idx,1))
   }
+  const seenOcc=new Map()
+  const keyOf=(n)=>{
+    if(!mj)return String(n)
+    const c=(seenOcc.get(n)||0)+1
+    seenOcc.set(n,c)
+    return n+'#'+c
+  }
+  const keyedCards=cards.map((n,idx)=>({n,id:keyOf(n),idx}))
+  const validIds=new Set(keyedCards.map(x=>x.id))
+  for(const id of [...selected])if(!validIds.has(id))selected.delete(id)
+  if(pendingWild!=null&&(!active||!g.hand.includes(pendingWild)))pendingWild=null
+
+  let playBtn=null,clearBtn=null
+  const mjSeen=mj&&!end?visibleMahjongCounts(g):null
+
+  function refreshWaitHint(){
+    if(!mj||end){waitSlot.innerHTML='';return}
+    if(active&&!g.claim&&selected.size===1){
+      const picked=keyedCards.find(x=>selected.has(x.id))
+      if(picked){
+        const list=waitsAfter(g.hand,picked.n)
+        waitSlot.innerHTML=renderWaits(list,mjSeen,'打出「'+tile(picked.n)+'」后听：')
+        return
+      }
+    }
+    if(g.hand.length%3===1){
+      const list=waits(g.hand)
+      waitSlot.innerHTML=renderWaits(list,mjSeen,'已听牌：')
+      return
+    }
+    waitSlot.innerHTML=''
+  }
+
+  function update(){
+    const pickedItems=keyedCards.filter(x=>selected.has(x.id))
+    for(const b of hand.querySelectorAll('button')){
+      b.setAttribute('aria-pressed',String(selected.has(b.dataset.id)))
+    }
+    if(clearBtn)clearBtn.disabled=!pickedItems.length
+    refreshWaitHint()
+    if(!playBtn)return
+    if(mj){
+      playBtn.disabled=!pickedItems.length
+      return
+    }
+    if(uno){
+      const item=pickedItems[0]
+      const ok=!!item&&unoPlayable(item.n,g.top,g.color)&&(g.drawn==null||item.n===g.drawn)
+      playBtn.disabled=!ok
+      return
+    }
+    const pickedCards=pickedItems.map(x=>x.n)
+    const p=pattern(pickedCards,g.table?.hand)
+    playBtn.disabled=!beats(p,g.table?.hand)
+    playBtn.textContent=pickedCards.length?(p?playBtn.disabled?'压不过':'出'+p.kind:'牌型不符'):'出牌'
+  }
+
+  // 非当前回合在 play 阶段仍允许点选理牌/预选（麻将响应 claim、斗地主叫分、结束或暂停时禁用）。
+  const canSelect=!end&&!paused&&!(mj&&g.claim)&&!(pk&&g.phase==='bid')
+  const rowSize=mj?7:uno?9:10
+  let pointerDrag=null
+
+  const toggleCard=(item,forceMode=null)=>{
+    if(!canSelect)return
+    const id=item.id
+    if(mj){
+      // 麻将轮到自己出牌时，再次点击已选中的同一张牌直接打出。
+      if(active&&!g.claim&&!forceMode&&selected.has(id)){
+        selected.clear()
+        send({type:'discard',tile:item.n})
+        return
+      }
+      if(selected.has(id))selected.delete(id)
+      else{selected.clear();selected.add(id)}
+      playSound('click',isMuted)
+      update()
+      return
+    }
+    if(uno){
+      const legal=!active||(unoPlayable(item.n,g.top,g.color)&&(g.drawn==null||item.n===g.drawn))
+      if(!legal)return
+      const info=unoInfo(item.n)
+      if(active&&selected.has(id)){
+        if(info.wild){
+          pendingWild=item.n
+          renderControls()
+          return
+        }
+        selected.clear()
+        send({type:'play',card:item.n,color:info.color})
+        return
+      }
+      selected.clear()
+      selected.add(id)
+      pendingWild=active&&info.wild?item.n:null
+      playSound('click',isMuted)
+      renderControls()
+      update()
+      return
+    }
+    if(forceMode==='add')selected.add(id)
+    else if(forceMode==='remove')selected.delete(id)
+    else if(selected.has(id))selected.delete(id)
+    else selected.add(id)
+    playSound('click',isMuted)
+    update()
+  }
+
+  // 斗地主支持鼠标拖动 / 触屏横向滑动连选。
+  if(pk&&canSelect){
+    hand.onpointerdown=e=>{
+      const btn=e.target.closest('button')
+      if(!btn||btn.disabled)return
+      const item=keyedCards.find(x=>x.id===btn.dataset.id)
+      if(!item)return
+      const modeDrag=selected.has(item.id)?'remove':'add'
+      pointerDrag={mode:modeDrag,visited:new Set([item.id])}
+      btn.dataset.pdrag='1'
+      toggleCard(item,modeDrag)
+    }
+    hand.onpointermove=e=>{
+      if(!pointerDrag)return
+      const el=document.elementFromPoint(e.clientX,e.clientY)?.closest?.('.hand button')
+      if(!el||el.disabled)return
+      const id=el.dataset.id
+      if(pointerDrag.visited.has(id))return
+      pointerDrag.visited.add(id)
+      const item=keyedCards.find(x=>x.id===id)
+      if(item)toggleCard(item,pointerDrag.mode)
+    }
+    const endDrag=()=>{
+      if(!pointerDrag)return
+      const targets=[...hand.querySelectorAll('button[data-pdrag]')]
+      pointerDrag=null
+      setTimeout(()=>{for(const b of targets)delete b.dataset.pdrag},0)
+    }
+    hand.onpointerup=endDrag
+    hand.onpointercancel=endDrag
+  }
+
+  for(let start=0;start<keyedCards.length;start+=rowSize){
+    const row=document.createElement('div')
+    row.className='handrow'+(pk&&keyedCards.length>10?' overlap':'')
+    hand.append(row)
+    keyedCards.slice(start,start+rowSize).forEach((item,k)=>{
+      const n=item.n
+      const b=button(row,'',()=>{
+        if(b.dataset.pdrag){delete b.dataset.pdrag;return}
+        toggleCard(item)
+      })
+      const unoDim=uno&&active&&(!unoPlayable(n,g.top,g.color)||(g.drawn!=null&&n!==g.drawn))
+      b.disabled=!canSelect||unoDim
+      b.dataset.id=item.id
+      b.innerHTML=face(n,mode)
+      if(mj&&g.drawn!=null&&start+k===keyedCards.length-1)b.classList.add('drawn')
+      if(uno&&g.drawn!=null&&n===g.drawn)b.classList.add('drawn')
+      if(unoDim)b.classList.add('dim')
+      b.setAttribute('aria-label',mj?tile(n):uno?(unoInfo(n).wild?unoInfo(n).label:unoColorNames[unoInfo(n).color]+unoInfo(n).label):
+        n>=52?ranks[rank(n)]:'黑红梅方'[n%4]+ranks[rank(n)])
+    })
+  }
+
+  function renderControls(){
+    controls.replaceChildren()
+    playBtn=null;clearBtn=null
+    if(!active){
+      controls.textContent=paused||end?title:'等待'+title
+      return
+    }
+    if(mj){
+      g.options.forEach(({kind,tiles},index)=>{
+        let text=kind
+        if(kind==='吃')text+=' '+tiles.map(t=>tile(t)[0]).join('')
+        else if(tiles&&!g.claim)text+=' '+tile(tiles[0])
+        button(controls,text,()=>send({type:'option',index}),['胡','自摸'].includes(kind))
+      })
+      if(!g.claim)playBtn=button(controls,'打出',()=>{
+        const picked=keyedCards.find(x=>selected.has(x.id))
+        if(picked){selected.clear();send({type:'discard',tile:picked.n})}
+      },true)
+      return
+    }
+    if(uno){
+      if(pendingWild!=null){
+        const tip=document.createElement('span')
+        tip.className='pick-label'
+        tip.textContent='选择颜色：'
+        controls.append(tip)
+        unoColors.forEach((c,ci)=>{
+          const b=button(controls,unoColorNames[ci],()=>{
+            const card=pendingWild
+            pendingWild=null;selected.clear()
+            send({type:'play',card,color:ci})
+          })
+          b.className='color-pick uno-'+c
+        })
+        button(controls,'取消',()=>{pendingWild=null;selected.clear();renderControls();update()})
+        return
+      }
+      if(g.drawn!=null){
+        button(controls,'过（保留）',()=>{selected.clear();send({type:'pass'})})
+        playBtn=button(controls,'打出摸到的牌',()=>{
+          const info=unoInfo(g.drawn)
+          if(info.wild){pendingWild=g.drawn;renderControls();return}
+          selected.clear()
+          send({type:'play',card:g.drawn,color:info.color})
+        },true)
+      }else{
+        button(controls,'摸牌',()=>{selected.clear();send({type:'draw'})})
+        playBtn=button(controls,'出牌',()=>{
+          const picked=keyedCards.find(x=>selected.has(x.id))
+          if(!picked)return
+          const info=unoInfo(picked.n)
+          if(info.wild){pendingWild=picked.n;renderControls();return}
+          selected.clear()
+          send({type:'play',card:picked.n,color:info.color})
+        },true)
+      }
+      return
+    }
+    if(g.phase==='bid'){
+      for(const value of [0,1,2,3])if(!value||value>g.bid)
+        button(controls,value?value+' 分':'不叫',()=>send({type:'bid',value}),!!value)
+      return
+    }
+    if(g.table)button(controls,'不出',()=>{selected.clear();send({type:'pass'})})
+    clearBtn=button(controls,'重选',()=>{selected.clear();hintIndex=-1;update()})
+    const allHints=hints(g.hand,g.table?.hand)
+    const hintBtn=button(controls,allHints.length?'提示':'要不起',()=>{
+      hintIndex=(hintIndex+1)%allHints.length
+      selected.clear()
+      allHints[hintIndex].forEach(c=>selected.add(String(c)))
+      if(allHints.length>1)hintBtn.textContent='换一组 ('+(hintIndex+1)+'/'+allHints.length+')'
+      playSound('click',isMuted)
+      update()
+    })
+    hintBtn.disabled=!allHints.length
+    hintBtn.dataset.role='hint'
+    playBtn=button(controls,'出牌',()=>{
+      const picked=keyedCards.filter(x=>selected.has(x.id)).map(x=>x.n)
+      selected.clear()
+      send({type:'play',cards:picked})
+    },true)
+  }
+
+  renderControls()
   update()
 }

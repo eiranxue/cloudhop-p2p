@@ -16,9 +16,18 @@ export function record(g,text){
 }
 export function view(g,i){
   const {phase,turn,rev,log,hands}=g
-  const common={phase,turn,rev,log,hand:hands[i],counts:hands.map(h=>h.length)}
+  const end=phase==='won'||phase==='draw'
+  const common={
+    phase,turn,rev,log,
+    hand:i>=0&&hands[i]?hands[i]:[],
+    counts:hands.map(h=>h.length),
+    ...(end?{reveal:hands.map(h=>h.slice())}:{})
+  }
   if(g.wall)return {...common,left:g.wall.length,melds:g.melds,discards:g.discards,dealer:g.dealer,
-    winner:g.winner,from:g.from,claim:g.claim,options:g.turn===i?g.options:[],drawn:g.turn===i?g.drawn:null}
+    winner:g.winner,from:g.from,claim:g.claim,lastDiscard:g.lastDiscard??null,winTile:end?(g.winTile??null):null,
+    options:i>=0&&g.turn===i?g.options:[],drawn:i>=0&&g.turn===i?g.drawn:null}
+  if(g.deck)return {...common,left:g.deck.length,color:g.color,dir:g.dir,top:g.discard.at(-1),
+    drawn:i>=0&&g.turn===i?g.drawn:null,winner:g.winner,points:g.points}
   return {...common,landlord:g.landlord,bid:g.bid,kitty:g.landlord===-1?[]:g.kitty,first:g.first,
     table:g.table,passes:g.passes,winner:g.winner,bombs:g.bombs,points:g.points,spring:g.spring}
 }

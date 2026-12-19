@@ -1,4 +1,4 @@
-import {colors, teams, FINISH, position, choices, flightPath} from './game.js?v=4'
+import {colors, teams, FINISH, position, choices, destination, victims, flightPath} from './game.js?v=5'
 export const jet='<svg aria-hidden="true"><use href="#jet"/></svg>'
 const board=document.querySelector('#board')
 const quarter=[[1,6],[2,6],[3,6],[4,6],[5,6],[6,5],[6,4],[6,3],[6,2],[6,1],[6,0],[7,0],[8,0]]
@@ -23,6 +23,24 @@ function tile(coords,c,icon='',kind=''){
   board.append(el)
 }
 const counters=[]
+let currentState=null,currentMe=-1,marker=null
+export function previewMove(g,me,j){
+  marker?.remove()
+  marker=null
+  if(!g||g.phase!=='play'||g.turn!==me||!g.die||j==null)return
+  const from=g.planes[me]?.[j]
+  if(from===undefined)return
+  const to=destination(from,g.die)
+  if(to<0)return
+  const hit=victims(g,to).length>0
+  const leap=from>=0&&to>from+g.die
+  marker=document.createElement('span')
+  marker.className='target'+(hit?' hit':leap?' leap':'')
+  marker.style.setProperty('--c',colors[me])
+  marker.textContent=hit?'✕':to===FINISH?'★':leap?'✦':''
+  xy(marker,pointAt(me,j,to))
+  board.append(marker)
+}
 export function initBoard(move) {
   board.innerHTML='<div class="hub"><span>★</span></div>'
   for(let i=0;i<4;i++){
@@ -40,7 +58,11 @@ export function initBoard(move) {
       base.append(pad)
       const b=document.createElement('button')
       b.style.setProperty('--c',colors[i])
-      b.onclick=()=>move(j)
+      b.onclick=()=>{previewMove(null,-1,null);move(j)}
+      b.onpointerenter=()=>previewMove(currentState,currentMe,j)
+      b.onpointerleave=()=>previewMove(null,-1,null)
+      b.onfocus=()=>previewMove(currentState,currentMe,j)
+      b.onblur=()=>previewMove(null,-1,null)
       b.setAttribute('aria-label',teams[i]+' '+(j+1)+' 号机')
       counters.push(b)
       board.append(b)
@@ -54,6 +76,8 @@ export function initBoard(move) {
   drawBoard(null,-1)
 }
 export function drawBoard(g,me) {
+  currentState=g;currentMe=me
+  previewMove(null,-1,null)
   const legal=g?.turn===me ? choices(g) : []
   const groups=new Map()
   counters.forEach((b,k)=>{
@@ -83,6 +107,7 @@ export function drawBoard(g,me) {
 
 // Animate the previous layout until touchdown, then let drawBoard arrange any stacks.
 export function fly({who,j,from,die,hit}) {
+  previewMove(null,-1,null)
   const plane=counters[who*4+j],path=flightPath(from,die)
   const animations=[]
   const run=(el,frames,duration,delay=0)=>{
